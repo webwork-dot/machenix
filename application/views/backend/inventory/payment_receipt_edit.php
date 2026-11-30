@@ -1,4 +1,47 @@
 <link rel="stylesheet" href="<?php echo base_url('assets/css/po.css'); ?>">
+<style>
+  .ledger-badge-due {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: #dc2626;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 3px;
+    padding: 0 4px;
+    line-height: 1.3;
+  }
+  .ledger-badge-advance {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: #16a34a;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 3px;
+    padding: 0 4px;
+    line-height: 1.3;
+  }
+  .ledger-badge-zero {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 500;
+    color: #64748b;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 3px;
+    padding: 0 4px;
+    line-height: 1.3;
+  }
+  #customer_outstanding_info {
+    margin-top: 4px;
+    line-height: 1;
+    min-height: 14px;
+  }
+</style>
 
 <div class="row">
   <div class="col-12">
@@ -10,7 +53,7 @@
 
         <div class="row mb-1">
           <div class="col-12 col-md-6">
-            <div class="form-group">
+            <div class="form-group mb-0">
               <label>Customer <span class="required">*</span></label>
               <select class="form-control select2" name="customer_id" id="customer_id" required>
                 <option value="">Select</option>
@@ -20,6 +63,7 @@
                   </option>
                 <?php endforeach; ?>
               </select>
+              <div id="customer_outstanding_info" class="d-none"></div>
             </div>
           </div>
 
@@ -121,6 +165,56 @@
 
 <script>
   $(function () {
+    function formatMoney(n, decimals) {
+      var num = parseFloat(n) || 0;
+      return Math.abs(num).toLocaleString('en-IN', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function renderCustomerOutstanding(data) {
+      var $info = $('#customer_outstanding_info');
+      var bal = parseFloat(data.balance) || 0;
+      var html = '';
+      if (bal > 0.005) {
+        html = '<span class="ledger-badge-due"><i class="feather icon-alert-circle me-1"></i>Outstanding: ₹ ' + formatMoney(bal, 2) + '</span>';
+      } else if (bal < -0.005) {
+        html = '<span class="ledger-badge-advance"><i class="feather icon-check-circle me-1"></i>Advance: ₹ ' + formatMoney(Math.abs(bal), 2) + '</span>';
+      } else {
+        html = '<span class="ledger-badge-zero">Balance: ₹ 0.00</span>';
+      }
+      $info.removeClass('d-none').html(html);
+    }
+
+    function fetchCustomerOutstanding() {
+      var customerId = $('#customer_id').val();
+      var $info = $('#customer_outstanding_info');
+      if (!customerId) {
+        $info.empty().addClass('d-none');
+        return;
+      }
+
+      $info.removeClass('d-none').html('<span class="text-muted" style="font-size:10px;"><i class="feather icon-loader fa-spin"></i> Loading...</span>');
+
+      $.ajax({
+        url: '<?= base_url('inventory/get_customer_ledger_summary_ajax') ?>',
+        type: 'POST',
+        dataType: 'json',
+        data: { customer_id: customerId },
+        success: function (res) {
+          if (res.success && res.data) {
+            renderCustomerOutstanding(res.data);
+          } else {
+            $info.html('<span class="text-muted" style="font-size:10px;">No ledger data</span>');
+          }
+        },
+        error: function () {
+          $info.html('<span class="text-danger" style="font-size:10px;">Failed to load</span>');
+        }
+      });
+    }
+
     function toggleBankAccount(isInitial) {
       const paymentMethod = $('#payment_method').val();
       const showBank = (paymentMethod === 'cheque');
@@ -148,8 +242,12 @@
       $('#company_bank_account').val(accountNo);
     }
 
+    $('#customer_id').on('change', fetchCustomerOutstanding);
     $('#payment_method').on('change', function () { toggleBankAccount(false); });
     $('#company_bank').on('change', updateAccountNo);
     toggleBankAccount(true);
+    if ($('#customer_id').val()) {
+      fetchCustomerOutstanding();
+    }
   });
 </script>

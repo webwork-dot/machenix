@@ -197,18 +197,9 @@
     $show_export = is_access('809');
   }
 
-  $pending_transfer_count = 0;
-  if (is_access('775') && !empty($company_id)) {
-    $pending_transfer_count = (int) $this->db->query(
-      "SELECT COUNT(id) AS cnt FROM transferred_cash
-       WHERE company_id = ?
-         AND is_deleted = 0
-         AND LOWER(method_from) = 'cash'
-         AND IFNULL(is_reverse, 0) = 1
-         AND (is_approved = 0 OR is_approved IS NULL)",
-      [(int) $company_id]
-    )->row()->cnt;
-  }
+  $pending_transfer_count = is_access('775')
+    ? $this->counter_model->pending_cash_transfer($company_id)
+    : 0;
 ?>
 
 <div class="row" id="table-bordered">

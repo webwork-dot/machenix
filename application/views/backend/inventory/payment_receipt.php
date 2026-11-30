@@ -125,6 +125,22 @@
   .cash-stat-card .stat-detail span b {
     color: #1e1e1e;
   }
+  .pr-table-title-row {
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+  .pr-table-title-row .stock-filter-dropdown {
+    position: relative;
+    z-index: 5;
+  }
+  .pr-table-title-row .stock-filter-menu {
+    min-width: 320px;
+    max-width: 360px;
+  }
+  #report-datatable tr.pr-total-row td {
+    background: #eef3ff !important;
+    font-weight: 700;
+  }
 </style>
 
 <?php
@@ -161,6 +177,10 @@
 
   $official_net   = $summary['official']['payment'] - $summary['official']['return'];
   $unofficial_net = $summary['unofficial']['payment'] - $summary['unofficial']['return'];
+
+  $has_col_filters = is_access('755') || is_access('747') || is_access('748') || is_access('749')
+    || is_access('750') || is_access('1025') || is_access('751') || is_access('752')
+    || is_access('753') || is_access('1026') || is_access('1027') || is_access('754');
 ?>
 
 <div class="row" id="table-bordered">
@@ -205,11 +225,115 @@
   <div class="col-12">
     <div class="card">
       <div class="card-body">
-        <div class="row align-items-center">
-          <div class="col-12 mt-10">
-            <h5 class="mb-0"><b>Total Payments<span id="total_count"> (0)</span></b>
-            </h5>
+        <div class="d-flex align-items-center flex-wrap gap-1 pr-table-title-row">
+          <h5 class="mb-0"><b>Total Payments<span id="total_count"> (0)</span></b></h5>
+
+          <?php if ($has_col_filters) { ?>
+          <div class="dropdown stock-filter-dropdown ms-50">
+            <button class="btn-filter-dropdown dropdown-toggle" type="button" id="prFilterDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+              <i class="feather icon-filter"></i>
+              <span>Filters</span>
+              <span class="filter-count-badge" id="filter-active-count">0</span>
+            </button>
+            <div class="dropdown-menu stock-filter-menu" aria-labelledby="prFilterDropdown">
+              <div class="filter-menu-header">
+                <span class="title">Table Filters</span>
+              </div>
+              <div class="filter-menu-body" id="column-filters-container">
+                <div class="filter-menu-label">Columns</div>
+                <?php if (is_access('755')) { ?>
+                <label class="filter-chip active" for="toggle-status" title="Toggle Status column">
+                  <input type="checkbox" id="toggle-status" class="column-filter-checkbox" checked>
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Status</span>
+                </label>
+                <?php } ?>
+                <?php if (is_access('747')) { ?>
+                <label class="filter-chip active" for="toggle-date" title="Toggle Date column">
+                  <input type="checkbox" id="toggle-date" class="column-filter-checkbox" checked>
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Date</span>
+                </label>
+                <?php } ?>
+                <?php if (is_access('748')) { ?>
+                <label class="filter-chip active" for="toggle-inv-no" title="Toggle Inv No column">
+                  <input type="checkbox" id="toggle-inv-no" class="column-filter-checkbox" checked>
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Inv No</span>
+                </label>
+                <?php } ?>
+                <?php if (is_access('749')) { ?>
+                <label class="filter-chip active" for="toggle-customer-name" title="Toggle Customer Name column">
+                  <input type="checkbox" id="toggle-customer-name" class="column-filter-checkbox" checked>
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Customer Name</span>
+                </label>
+                <?php } ?>
+                <?php if (is_access('750')) { ?>
+                <label class="filter-chip active" for="toggle-debit" title="Toggle Debit Amt column">
+                  <input type="checkbox" id="toggle-debit" class="column-filter-checkbox" checked>
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Debit Amt</span>
+                </label>
+                <?php } ?>
+                <?php if (is_access('1025')) { ?>
+                <label class="filter-chip active" for="toggle-credit" title="Toggle Credit Amt column">
+                  <input type="checkbox" id="toggle-credit" class="column-filter-checkbox" checked>
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Credit Amt</span>
+                </label>
+                <?php } ?>
+                <?php if (is_access('751')) { ?>
+                <label class="filter-chip active" for="toggle-mode" title="Toggle Mode column">
+                  <input type="checkbox" id="toggle-mode" class="column-filter-checkbox" checked>
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Mode</span>
+                </label>
+                <?php } ?>
+                <?php if (is_access('752')) { ?>
+                <label class="filter-chip active" for="toggle-type" title="Toggle Type column">
+                  <input type="checkbox" id="toggle-type" class="column-filter-checkbox" checked>
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Type</span>
+                </label>
+                <?php } ?>
+                <?php if (is_access('753')) { ?>
+                <label class="filter-chip active" for="toggle-method" title="Toggle Method column">
+                  <input type="checkbox" id="toggle-method" class="column-filter-checkbox" checked>
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Method</span>
+                </label>
+                <?php } ?>
+                <?php if (is_access('1026')) { ?>
+                <label class="filter-chip" for="toggle-bank" title="Toggle Bank Name & AC No column">
+                  <input type="checkbox" id="toggle-bank" class="column-filter-checkbox">
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Bank Name & AC No</span>
+                </label>
+                <?php } ?>
+                <?php if (is_access('1027')) { ?>
+                <label class="filter-chip" for="toggle-narration" title="Toggle Narration column">
+                  <input type="checkbox" id="toggle-narration" class="column-filter-checkbox">
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Narration</span>
+                </label>
+                <?php } ?>
+                <?php if (is_access('754')) { ?>
+                <label class="filter-chip active" for="toggle-added-by" title="Toggle Added By column">
+                  <input type="checkbox" id="toggle-added-by" class="column-filter-checkbox" checked>
+                  <span class="chip-box"><i class="feather icon-check"></i></span>
+                  <span class="chip-text">Added By</span>
+                </label>
+                <?php } ?>
+              </div>
+              <div class="filter-menu-footer">
+                <button type="button" class="btn-reset-filters" id="btn-reset-col-filters" title="Reset column filters to default">
+                  <i class="feather icon-rotate-ccw"></i> Reset Filters
+                </button>
+              </div>
+            </div>
           </div>
+          <?php } ?>
         </div>
       </div>
       <div class="card-datatable d-report mb-2">
@@ -220,15 +344,18 @@
           <thead>
             <tr>
               <th>#</th>
+              <?php if (is_access('755')) { ?><th class="text-center">Status</th><?php } ?>
               <?php if (is_access('747')) { ?><th>Date</th><?php } ?>
               <?php if (is_access('748')) { ?><th>Inv No</th><?php } ?>
               <?php if (is_access('749')) { ?><th>Customer Name</th><?php } ?>
-              <?php if (is_access('750')) { ?><th>Amount</th><?php } ?>
+              <?php if (is_access('750')) { ?><th>Debit Amt</th><?php } ?>
+              <?php if (is_access('1025')) { ?><th>Credit Amt</th><?php } ?>
               <?php if (is_access('751')) { ?><th>Mode</th><?php } ?>
               <?php if (is_access('752')) { ?><th>Type</th><?php } ?>
               <?php if (is_access('753')) { ?><th>Method</th><?php } ?>
+              <?php if (is_access('1026')) { ?><th>Bank Name & AC No</th><?php } ?>
+              <?php if (is_access('1027')) { ?><th>Narration</th><?php } ?>
               <?php if (is_access('754')) { ?><th>Added By</th><?php } ?>
-              <?php if (is_access('755')) { ?><th class="text-center">Status</th><?php } ?>
               <?php if (is_access('757') || is_access('758') || is_access('759')) { ?><th style="width: 80px;" class="text-center">Action</th><?php } ?>
             </tr>
           </thead>
@@ -240,6 +367,29 @@
 
 <script type="text/javascript">
 $(document).ready(function($) {
+  function fmtAmt(val) {
+    var n = parseFloat(val) || 0;
+    return '₹ ' + Math.abs(n).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+
+  <?php
+    $ci = 0;
+    $col_status = $col_date = $col_inv = $col_customer = $col_debit = $col_credit = 0;
+    $col_mode = $col_type = $col_method = $col_bank = $col_narration = $col_added = 0;
+    if (is_access('755')) { $ci++; $col_status = $ci; }
+    if (is_access('747')) { $ci++; $col_date = $ci; }
+    if (is_access('748')) { $ci++; $col_inv = $ci; }
+    if (is_access('749')) { $ci++; $col_customer = $ci; }
+    if (is_access('750')) { $ci++; $col_debit = $ci; }
+    if (is_access('1025')) { $ci++; $col_credit = $ci; }
+    if (is_access('751')) { $ci++; $col_mode = $ci; }
+    if (is_access('752')) { $ci++; $col_type = $ci; }
+    if (is_access('753')) { $ci++; $col_method = $ci; }
+    if (is_access('1026')) { $ci++; $col_bank = $ci; }
+    if (is_access('1027')) { $ci++; $col_narration = $ci; }
+    if (is_access('754')) { $ci++; $col_added = $ci; }
+  ?>
+
   var dataTable = $('#report-datatable').DataTable({
     "dom": '<"d-flex justify-content-between align-items-center mx-0 row"<"col-sm-12 col-md-6"l B><"col-sm-12 col-md-6"f>>t<"d-flex justify-content-between mx-0 row"<"col-sm-12 col-md-6"i><"col-sm-12 col-md-6"p>>',
     "ordering": false,
@@ -256,6 +406,11 @@ $(document).ready(function($) {
     "drawCallback": function(settings, json) {
       $('[data-toggle="tooltip"]').tooltip('update');
     },
+    "createdRow": function(row, data) {
+      if (data && data.is_total) {
+        $(row).addClass('pr-total-row');
+      }
+    },
 
     "ajax": {
       "url": "<?php echo base_url('inventory/get_customer_payments_ajax'); ?>",
@@ -265,9 +420,9 @@ $(document).ready(function($) {
         data.date_range = '<?php echo (isset($_GET['date_range'])) ? $_GET['date_range']:'' ?>';
       },
       "dataSrc": function(json) {
-        function fmtAmt(val, isNet) {
+        function fmtNet(val) {
           var n = parseFloat(val) || 0;
-          if (isNet && n < 0) {
+          if (n < 0) {
             return '- ₹ ' + Math.abs(n).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
           }
           return '₹ ' + Math.abs(n).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -283,17 +438,46 @@ $(document).ready(function($) {
 
           $('#official_payment').html(fmtAmt(oPay));
           $('#official_return').html(fmtAmt(oRet));
-          $('#official_net').html(fmtAmt(oNet, true))
+          $('#official_net').html(fmtNet(oNet))
             .toggleClass('text-danger', oNet < 0)
             .toggleClass('text-primary', oNet >= 0);
 
           $('#unofficial_payment').html(fmtAmt(uPay));
           $('#unofficial_return').html(fmtAmt(uRet));
-          $('#unofficial_net').html(fmtAmt(uNet, true))
+          $('#unofficial_net').html(fmtNet(uNet))
             .toggleClass('text-danger', uNet < 0)
             .toggleClass('text-secondary', uNet >= 0);
         }
-        return json.data;
+
+        var rows = json.data || [];
+        var debitTotal = 0;
+        var creditTotal = 0;
+        for (var i = 0; i < rows.length; i++) {
+          debitTotal += parseFloat(rows[i].debit_raw) || 0;
+          creditTotal += parseFloat(rows[i].credit_raw) || 0;
+        }
+        if (rows.length > 0) {
+          rows.push({
+            is_total: 1,
+            sr_no: '',
+            status: '',
+            date: '<span class="fw-bold">TOTAL</span>',
+            inv_no: '',
+            customer_name: '',
+            debit_amt: '<span class="fw-bold">' + fmtAmt(debitTotal) + '</span>',
+            credit_amt: '<span class="fw-bold">' + fmtAmt(creditTotal) + '</span>',
+            debit_raw: 0,
+            credit_raw: 0,
+            payment_mode: '',
+            payment_type: '',
+            payment_method: '',
+            bank_detail: '',
+            narration: '',
+            added_by_name: '',
+            actions: ''
+          });
+        }
+        return rows;
       },
       "beforeSend": function() {
         $('.loader').show();
@@ -304,16 +488,19 @@ $(document).ready(function($) {
     },
 
     "columns": [
-      { "data": "sr_no" },
-      <?php if (is_access('747')) { ?>{ "data": "date" },<?php } ?>
+      { "data": "sr_no", "className": "text-center" },
+      <?php if (is_access('755')) { ?>{ "data": "status", "className": "text-center" },<?php } ?>
+      <?php if (is_access('747')) { ?>{ "data": "date", "className": "text-center" },<?php } ?>
       <?php if (is_access('748')) { ?>{ "data": "inv_no" },<?php } ?>
       <?php if (is_access('749')) { ?>{ "data": "customer_name" },<?php } ?>
-      <?php if (is_access('750')) { ?>{ "data": "amount" },<?php } ?>
-      <?php if (is_access('751')) { ?>{ "data": "payment_mode" },<?php } ?>
-      <?php if (is_access('752')) { ?>{ "data": "payment_type" },<?php } ?>
-      <?php if (is_access('753')) { ?>{ "data": "payment_method" },<?php } ?>
+      <?php if (is_access('750')) { ?>{ "data": "debit_amt", "className": "text-end" },<?php } ?>
+      <?php if (is_access('1025')) { ?>{ "data": "credit_amt", "className": "text-end" },<?php } ?>
+      <?php if (is_access('751')) { ?>{ "data": "payment_mode", "className": "text-center" },<?php } ?>
+      <?php if (is_access('752')) { ?>{ "data": "payment_type", "className": "text-center" },<?php } ?>
+      <?php if (is_access('753')) { ?>{ "data": "payment_method", "className": "text-center" },<?php } ?>
+      <?php if (is_access('1026')) { ?>{ "data": "bank_detail", "visible": false },<?php } ?>
+      <?php if (is_access('1027')) { ?>{ "data": "narration", "visible": false },<?php } ?>
       <?php if (is_access('754')) { ?>{ "data": "added_by_name" },<?php } ?>
-      <?php if (is_access('755')) { ?>{ "data": "status", "className": "text-center" },<?php } ?>
       <?php if (is_access('757') || is_access('758') || is_access('759')) { ?>{ "data": "actions", "className": "text-center" },<?php } ?>
     ],
 
@@ -335,16 +522,80 @@ $(document).ready(function($) {
       $(".loader").fadeOut("slow");
       $('#total_count').html('(' + total + ')');
       return 'Showing ' + start + ' to ' + end + ' of ' + total + ' entries';
-    },
-
-    'columnDefs': [{
-      "targets": 0,
-      "className": "text-center",
-    }, ]
+    }
 
   }).on('draw.dt', function() {
     $(".loader").fadeOut("slow");
   });
+
+  function updateFilterCount() {
+    var defaults = {
+      <?php if (is_access('755')) { ?>'toggle-status': true,<?php } ?>
+      <?php if (is_access('747')) { ?>'toggle-date': true,<?php } ?>
+      <?php if (is_access('748')) { ?>'toggle-inv-no': true,<?php } ?>
+      <?php if (is_access('749')) { ?>'toggle-customer-name': true,<?php } ?>
+      <?php if (is_access('750')) { ?>'toggle-debit': true,<?php } ?>
+      <?php if (is_access('1025')) { ?>'toggle-credit': true,<?php } ?>
+      <?php if (is_access('751')) { ?>'toggle-mode': true,<?php } ?>
+      <?php if (is_access('752')) { ?>'toggle-type': true,<?php } ?>
+      <?php if (is_access('753')) { ?>'toggle-method': true,<?php } ?>
+      <?php if (is_access('1026')) { ?>'toggle-bank': false,<?php } ?>
+      <?php if (is_access('1027')) { ?>'toggle-narration': false,<?php } ?>
+      <?php if (is_access('754')) { ?>'toggle-added-by': true<?php } ?>
+    };
+    var count = 0;
+    $.each(defaults, function (id, defaultOn) {
+      if ($('#' + id).length && $('#' + id).is(':checked') !== defaultOn) {
+        count++;
+      }
+    });
+    var $badge = $('#filter-active-count');
+    $badge.text(count);
+    $badge.toggleClass('has-count', count > 0);
+  }
+
+  function applyColumnFilters() {
+    <?php if (is_access('755')) { ?>dataTable.column(<?php echo (int)$col_status; ?>).visible($('#toggle-status').is(':checked'), false);<?php } ?>
+    <?php if (is_access('747')) { ?>dataTable.column(<?php echo (int)$col_date; ?>).visible($('#toggle-date').is(':checked'), false);<?php } ?>
+    <?php if (is_access('748')) { ?>dataTable.column(<?php echo (int)$col_inv; ?>).visible($('#toggle-inv-no').is(':checked'), false);<?php } ?>
+    <?php if (is_access('749')) { ?>dataTable.column(<?php echo (int)$col_customer; ?>).visible($('#toggle-customer-name').is(':checked'), false);<?php } ?>
+    <?php if (is_access('750')) { ?>dataTable.column(<?php echo (int)$col_debit; ?>).visible($('#toggle-debit').is(':checked'), false);<?php } ?>
+    <?php if (is_access('1025')) { ?>dataTable.column(<?php echo (int)$col_credit; ?>).visible($('#toggle-credit').is(':checked'), false);<?php } ?>
+    <?php if (is_access('751')) { ?>dataTable.column(<?php echo (int)$col_mode; ?>).visible($('#toggle-mode').is(':checked'), false);<?php } ?>
+    <?php if (is_access('752')) { ?>dataTable.column(<?php echo (int)$col_type; ?>).visible($('#toggle-type').is(':checked'), false);<?php } ?>
+    <?php if (is_access('753')) { ?>dataTable.column(<?php echo (int)$col_method; ?>).visible($('#toggle-method').is(':checked'), false);<?php } ?>
+    <?php if (is_access('1026')) { ?>dataTable.column(<?php echo (int)$col_bank; ?>).visible($('#toggle-bank').is(':checked'), false);<?php } ?>
+    <?php if (is_access('1027')) { ?>dataTable.column(<?php echo (int)$col_narration; ?>).visible($('#toggle-narration').is(':checked'), false);<?php } ?>
+    <?php if (is_access('754')) { ?>dataTable.column(<?php echo (int)$col_added; ?>).visible($('#toggle-added-by').is(':checked'), false);<?php } ?>
+    dataTable.columns.adjust();
+    updateFilterCount();
+  }
+
+  $('.column-filter-checkbox').on('change', function() {
+    var isChecked = $(this).is(':checked');
+    $(this).closest('.filter-chip').toggleClass('active', isChecked);
+    applyColumnFilters();
+  });
+
+  $('#btn-reset-col-filters').on('click', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    <?php if (is_access('755')) { ?>$('#toggle-status').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+    <?php if (is_access('747')) { ?>$('#toggle-date').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+    <?php if (is_access('748')) { ?>$('#toggle-inv-no').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+    <?php if (is_access('749')) { ?>$('#toggle-customer-name').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+    <?php if (is_access('750')) { ?>$('#toggle-debit').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+    <?php if (is_access('1025')) { ?>$('#toggle-credit').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+    <?php if (is_access('751')) { ?>$('#toggle-mode').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+    <?php if (is_access('752')) { ?>$('#toggle-type').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+    <?php if (is_access('753')) { ?>$('#toggle-method').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+    <?php if (is_access('1026')) { ?>$('#toggle-bank').prop('checked', false).closest('.filter-chip').removeClass('active');<?php } ?>
+    <?php if (is_access('1027')) { ?>$('#toggle-narration').prop('checked', false).closest('.filter-chip').removeClass('active');<?php } ?>
+    <?php if (is_access('754')) { ?>$('#toggle-added-by').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+    applyColumnFilters();
+  });
+
+  applyColumnFilters();
 });
 
 </script>

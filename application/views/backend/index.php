@@ -33,6 +33,46 @@
 	  html .menu-collapsed .content.app-content {
             padding: calc(0.5rem + 4.45rem + 1.3rem) 2rem 0;
         }
+	  /* Sidebar: logo fixed in flex header, nav list scrolls below it */
+	  #sidebar-menu.main-menu {
+	      position: fixed !important;
+	      top: 0 !important;
+	      left: 0 !important;
+	      bottom: 0 !important;
+	      width: 260px !important;
+	      height: 100vh !important;
+	      height: 100dvh !important;
+	      display: flex !important;
+	      flex-direction: column !important;
+	      overflow: hidden !important;
+	  }
+	  #sidebar-menu > .navbar-header {
+	      position: relative !important;
+	      flex: 0 0 auto !important;
+	      width: 100% !important;
+	      background: #fff !important;
+	      z-index: 2 !important;
+	  }
+	  #sidebar-menu > .shadow-bottom {
+	      display: none !important;
+	  }
+	  #sidebar-scroll {
+	      position: relative !important;
+	      top: auto !important;
+	      bottom: auto !important;
+	      flex: 1 1 auto !important;
+	      min-height: 0 !important;
+	      height: auto !important;
+	      max-height: none !important;
+	      overflow-x: hidden !important;
+	      overflow-y: scroll !important;
+	      padding-bottom: 80px !important;
+	      -webkit-overflow-scrolling: touch;
+	  }
+	  #sidebar-scroll .navigation {
+	      overflow: visible !important;
+	      padding-bottom: 80px !important;
+	  }
 	  </style>
    </head>
    
@@ -67,8 +107,8 @@
       <!-- HEADER -->
     <?php include 'header.php'; ?>
 
-      <div class="main-menu menu-fixed menu-light menu-accordion menu-shadow" data-scroll-to-active="true">
-         <div class="navbar-header">
+      <div id="sidebar-menu" class="main-menu menu-fixed menu-light menu-accordion menu-shadow menu-native-scroll" data-scroll-to-active="true">
+         <div class="navbar-header" id="sidebar-logo">
             <ul class="nav navbar-nav flex-row">
                <li class="nav-item me-auto">
                   <a class="navbar-brand" href="<?php echo base_url();?>inventory/dashboard">
@@ -79,8 +119,7 @@
             </ul>
          </div>
          <div class="shadow-bottom"></div>
-         <div class="main-menu-content">
-      
+         <div id="sidebar-scroll" class="main-menu-content" style="overflow-y:scroll !important;">
 		 <!-- SIDEBAR -->
 		 <?php include $logged_in_user_role.'/'.'navigation.php' ?>
          </div>
@@ -166,4 +205,44 @@ var skin_layout=localStorage.getItem('light-layout-current-skin');
  window.onbeforeunload = function () {
     window.scrollTo(0, 0);
 }
+
+/* Keep PerfectScrollbar off so flex + native scroll works */
+(function () {
+  function fixSidebarScroll() {
+    var scroll = document.getElementById('sidebar-scroll');
+    if (!scroll) return;
+
+    try {
+      if (window.app && app.menu && app.menu.manualScroller) {
+        if (app.menu.manualScroller.obj) {
+          app.menu.manualScroller.obj.destroy();
+          app.menu.manualScroller.obj = null;
+        }
+        app.menu.manualScroller.init = function () {};
+        app.menu.manualScroller.update = function () {};
+      }
+    } catch (e) {}
+
+    var rails = scroll.querySelectorAll('.ps__rail-x, .ps__rail-y');
+    for (var i = 0; i < rails.length; i++) rails[i].parentNode.removeChild(rails[i]);
+    scroll.classList.remove('ps');
+
+    scroll.style.setProperty('overflow-y', 'scroll', 'important');
+    scroll.style.setProperty('overflow-x', 'hidden', 'important');
+    scroll.style.setProperty('min-height', '0', 'important');
+    scroll.style.setProperty('flex', '1 1 auto', 'important');
+    scroll.style.removeProperty('top');
+    scroll.style.removeProperty('bottom');
+  }
+
+  if (window.jQuery) {
+    $(fixSidebarScroll);
+    $(window).on('load', fixSidebarScroll);
+    setTimeout(fixSidebarScroll, 100);
+    setTimeout(fixSidebarScroll, 600);
+    setTimeout(fixSidebarScroll, 1500);
+  } else {
+    window.addEventListener('load', fixSidebarScroll);
+  }
+})();
 </script>

@@ -35975,11 +35975,11 @@ public function get_sales_return_reports()
 
 		$filter_data['keywords'] = clean_and_escape($_REQUEST['search']['value']);
 		$data = array();
-		$keyword_filter = " AND (type = 'customer' OR type IS NULL OR type = '') AND is_deleted = 0";
+		$keyword_filter = " AND (cp.type = 'customer' OR cp.type IS NULL OR cp.type = '') AND cp.is_deleted = 0";
 
 		if (isset($filter_data['keywords']) && $filter_data['keywords'] != "") {
 			$keyword = $filter_data['keywords'];
-			$keyword_filter .= " AND (customer_name LIKE '%" . $keyword . "%' OR inv_no LIKE '%" . $keyword . "%')";
+			$keyword_filter .= " AND (cp.customer_name LIKE '%" . $keyword . "%' OR cp.inv_no LIKE '%" . $keyword . "%' OR cp.narration LIKE '%" . $keyword . "%' OR cp.added_by_name LIKE '%" . $keyword . "%')";
 		}
 
 		if (isset($_REQUEST['date_range']) && $_REQUEST['date_range'] != "") {
@@ -35987,27 +35987,27 @@ public function get_sales_return_reports()
 			$from = date('Y-m-d', strtotime($date_range['0']));
 			$to = date('Y-m-d', strtotime($date_range['1']));
 
-			$keyword_filter .= " AND (DATE(date) >= '" . $from . "' AND DATE(date) <= '" . $to . "')";
+			$keyword_filter .= " AND (DATE(cp.date) >= '" . $from . "' AND DATE(cp.date) <= '" . $to . "')";
 		}
 
 		$company_id = $this->session->userdata('company_id');
 		if (!empty($company_id)) {
-			$keyword_filter .= " AND company_id = '$company_id'";
+			$keyword_filter .= " AND cp.company_id = '$company_id'";
 		}
 
-		$total_count = $this->db->query("SELECT id FROM customer_payment WHERE 1=1" . $keyword_filter)->num_rows();
+		$total_count = $this->db->query("SELECT cp.id FROM customer_payment cp WHERE 1=1" . $keyword_filter)->num_rows();
 
 		$summary = [
 			'official'   => ['payment' => 0.0, 'return' => 0.0],
 			'unofficial' => ['payment' => 0.0, 'return' => 0.0],
 		];
 
-		$sum_sql = "SELECT payment_type,
-				IFNULL(SUM(CASE WHEN (payment_mode = 'payment' OR payment_mode IS NULL) THEN amount ELSE 0 END), 0) as payment_amt,
-				IFNULL(SUM(CASE WHEN payment_mode = 'return' THEN amount ELSE 0 END), 0) as return_amt
-			FROM customer_payment
+		$sum_sql = "SELECT cp.payment_type,
+				IFNULL(SUM(CASE WHEN (cp.payment_mode = 'payment' OR cp.payment_mode IS NULL) THEN cp.amount ELSE 0 END), 0) as payment_amt,
+				IFNULL(SUM(CASE WHEN cp.payment_mode = 'return' THEN cp.amount ELSE 0 END), 0) as return_amt
+			FROM customer_payment cp
 			WHERE 1=1" . $keyword_filter . "
-			GROUP BY payment_type";
+			GROUP BY cp.payment_type";
 		$sum_q = $this->db->query($sum_sql);
 		if (!empty($sum_q)) {
 			foreach ($sum_q->result_array() as $row) {
@@ -36020,8 +36020,11 @@ public function get_sales_return_reports()
 		$total_payment_amount = $summary['official']['payment'] + $summary['unofficial']['payment'];
 		$total_return_amount  = $summary['official']['return'] + $summary['unofficial']['return'];
 
-		$query = $this->db->query("SELECT * FROM customer_payment WHERE 1=1" . $keyword_filter . " ORDER BY id DESC LIMIT $start, $length");
-		
+		$query = $this->db->query("SELECT cp.*, ba.bank_name
+			FROM customer_payment cp
+			LEFT JOIN bank_accounts ba ON ba.id = cp.company_bank
+			WHERE 1=1" . $keyword_filter . " ORDER BY cp.id DESC LIMIT $start, $length");
+
 		if (!empty($query)) {
 			$sr_no = $start;
 			foreach ($query->result_array() as $item) {
@@ -36067,21 +36070,41 @@ public function get_sales_return_reports()
 					? '<span class="badge bg-light-primary text-primary">Official</span>'
 					: '<span class="badge bg-light-secondary text-secondary">Unofficial</span>';
 
-				$amount_display = ($mode == 'return')
-					? '<span class="text-danger fw-bold">-₹' . number_format($item['amount'], 2) . '</span>'
-					: '<span class="text-dark fw-bold">₹' . number_format($item['amount'], 2) . '</span>';
+				$amt = (float)($item['amount'] ?? 0);
+				$debit_raw = ($mode == 'return') ? 0 : $amt;
+				$credit_raw = ($mode == 'return') ? $amt : 0;
+				$debit_amt = ($debit_raw > 0) ? '<span class="fw-bold">₹' . number_format($debit_raw, 2) . '</span>' : '—';
+				$credit_amt = ($credit_raw > 0) ? '<span class="fw-bold text-danger">₹' . number_format($credit_raw, 2) . '</span>' : '—';
+
+				$bank_detail = '—';
+				$method = strtolower($item['payment_method'] ?? '');
+				if ($method === 'cheque' || $method === 'bank') {
+					$bank_parts = [];
+					if (!empty($item['bank_name'])) {
+						$bank_parts[] = $item['bank_name'];
+					}
+					if (!empty($item['company_bank_account'])) {
+						$bank_parts[] = $item['company_bank_account'];
+					}
+					$bank_detail = !empty($bank_parts) ? htmlspecialchars(implode(' / ', $bank_parts)) : '—';
+				}
 
 				$data[] = array(
 					"sr_no"          => ++$sr_no,
+					"status"         => $status_badge,
 					"date"           => $item['date'] ? date('d M, Y', strtotime($item['date'])) : '-',
 					"inv_no"         => $item['inv_no'],
 					"customer_name"  => $item['customer_name'],
-					"amount"         => $amount_display,
+					"debit_amt"      => $debit_amt,
+					"credit_amt"     => $credit_amt,
+					"debit_raw"      => $debit_raw,
+					"credit_raw"     => $credit_raw,
 					"payment_mode"   => $mode_badge,
 					"payment_type"   => $type_badge,
-					"payment_method" => ucfirst($item['payment_method']),
-					"added_by_name"  => $item['added_by_name'],
-					"status"         => $status_badge,
+					"payment_method" => ucfirst($item['payment_method'] ?: '-'),
+					"bank_detail"    => $bank_detail,
+					"narration"      => !empty($item['narration']) ? nl2br(htmlspecialchars($item['narration'])) : '—',
+					"added_by_name"  => $item['added_by_name'] ?: '—',
 					"actions"        => $action
 				);
 			}
@@ -36103,44 +36126,67 @@ public function get_sales_return_reports()
 
 	public function get_payment_reconciliation()
 	{
-		$params['draw'] = $_REQUEST['draw'];
-		$start = $_REQUEST['start'];
-		$length = $_REQUEST['length'];
+		$params['draw'] = $_REQUEST['draw'] ?? 1;
+		$start = (int) ($_REQUEST['start'] ?? 0);
+		$length = (int) ($_REQUEST['length'] ?? 10);
+		if ($length <= 0) {
+			$length = 10;
+		}
 
-		$filter_data['keywords'] = clean_and_escape($_REQUEST['search']['value']);
+		$search_value = '';
+		if (isset($_REQUEST['search']) && is_array($_REQUEST['search'])) {
+			$search_value = $_REQUEST['search']['value'] ?? '';
+		}
+		$filter_data['keywords'] = clean_and_escape($search_value);
 		$data = array();
-		$keyword_filter = " AND is_deleted = 0 AND (type = 'customer' OR type IS NULL OR type = '')";
+		$keyword_filter = " AND cp.is_deleted = 0 AND (cp.type = 'customer' OR cp.type IS NULL OR cp.type = '')";
 
-		$company_id = $this->session->userdata('company_id');
-		if (!empty($company_id)) {
-			$keyword_filter .= " AND company_id = '$company_id'";
+		$scope = (isset($_REQUEST['scope']) && $_REQUEST['scope'] === 'all') ? 'all' : 'current';
+		$company_id = (int) ($this->session->userdata('company_id') ?: 0);
+		if ($scope !== 'all' && $company_id > 0) {
+			$keyword_filter .= " AND cp.company_id = '" . $company_id . "'";
 		}
 
 		$status = isset($_REQUEST['status']) ? clean_and_escape($_REQUEST['status']) : 'pending';
 		if ($status === 'approved' || (isset($_REQUEST['is_approved']) && $_REQUEST['is_approved'] == '1')) {
-			$keyword_filter .= " AND is_approved = 1";
+			$keyword_filter .= " AND cp.is_approved = 1";
 		} else {
-			$keyword_filter .= " AND (is_approved = 0 OR is_approved IS NULL)";
+			$keyword_filter .= " AND (cp.is_approved = 0 OR cp.is_approved IS NULL)";
 		}
 
 		if (isset($filter_data['keywords']) && $filter_data['keywords'] != "") {
 			$keyword = $filter_data['keywords'];
-			$keyword_filter .= " AND (customer_name LIKE '%" . $keyword . "%' OR inv_no LIKE '%" . $keyword . "%')";
+			$keyword_filter .= " AND (cp.customer_name LIKE '%" . $keyword . "%' OR cp.inv_no LIKE '%" . $keyword . "%' OR cp.narration LIKE '%" . $keyword . "%' OR cp.added_by_name LIKE '%" . $keyword . "%'";
+			if ($scope === 'all') {
+				$keyword_filter .= " OR c.name LIKE '%" . $keyword . "%'";
+			}
+			$keyword_filter .= ")";
 		}
 
 		if (isset($_REQUEST['date_range']) && $_REQUEST['date_range'] != "") {
 			$date_range = explode(' - ', $_REQUEST['date_range']);
-			$from = date('Y-m-d', strtotime($date_range['0']));
-			$to = date('Y-m-d', strtotime($date_range['1']));
-
-			$keyword_filter .= " AND (DATE(date) >= '" . $from . "' AND DATE(date) <= '" . $to . "')";
+			if (count($date_range) >= 2) {
+				$from = date('Y-m-d', strtotime(trim($date_range[0])));
+				$to = date('Y-m-d', strtotime(trim($date_range[1])));
+				$keyword_filter .= " AND (DATE(cp.date) >= '" . $from . "' AND DATE(cp.date) <= '" . $to . "')";
+			}
 		}
 
-		$total_count = $this->db->query("SELECT id FROM customer_payment WHERE 1=1" . $keyword_filter)->num_rows();
-		$amount_query = $this->db->query("SELECT IFNULL(SUM(amount), 0) as total_amount FROM customer_payment WHERE 1=1" . $keyword_filter)->row_array();
+		$join_sql = " LEFT JOIN bank_accounts ba ON ba.id = cp.company_bank";
+		if ($scope === 'all') {
+			$join_sql .= " LEFT JOIN company c ON c.id = cp.company_id";
+		}
+
+		$count_q = $this->db->query("SELECT COUNT(cp.id) AS cnt FROM customer_payment cp" . $join_sql . " WHERE 1=1" . $keyword_filter);
+		$total_count = (int) (($count_q && $count_q->row()) ? $count_q->row()->cnt : 0);
+		$amount_query = $this->db->query("SELECT IFNULL(SUM(cp.amount), 0) as total_amount FROM customer_payment cp" . $join_sql . " WHERE 1=1" . $keyword_filter)->row_array();
 		$total_payment_amount = (float)($amount_query['total_amount'] ?? 0);
-		$query = $this->db->query("SELECT * FROM customer_payment WHERE 1=1" . $keyword_filter . " ORDER BY id DESC LIMIT $start, $length");
-		
+		$select_cols = "SELECT cp.*, ba.bank_name";
+		if ($scope === 'all') {
+			$select_cols .= ", c.name AS company_name";
+		}
+		$query = $this->db->query($select_cols . " FROM customer_payment cp" . $join_sql . " WHERE 1=1" . $keyword_filter . " ORDER BY cp.id DESC LIMIT " . $start . ", " . $length);
+
 		if (!empty($query)) {
 			$sr_no = $start;
 			foreach ($query->result_array() as $item) {
@@ -36158,7 +36204,7 @@ public function get_sales_return_reports()
 					if (is_access('857')) {
 						$menu_items .= '<a href="javascript:void(0)" class="dropdown-item" onclick="' . $view_url . '"><i class="fa fa-eye" aria-hidden="true"></i> View Payment</a>';
 					}
-					if (is_access('858')) {
+					if ($scope !== 'all' && is_access('858')) {
 						$menu_items .= '<a href="javascript:void(0)" class="dropdown-item text-success" onclick="' . $approve_url . '"><i class="fa fa-check-circle" aria-hidden="true"></i> Approve</a>';
 					}
 				}
@@ -36173,6 +36219,10 @@ public function get_sales_return_reports()
 					$action = '-';
 				}
 
+				$status_badge = $is_approved_row
+					? '<span class="badge bg-light-success text-success">Approved</span>'
+					: '<span class="badge bg-light-warning text-warning">Pending</span>';
+
 				$mode = $item['payment_mode'] ?? 'payment';
 				$mode_badge = ($mode == 'return')
 					? '<span class="badge bg-light-danger text-danger">Return</span>'
@@ -36182,18 +36232,49 @@ public function get_sales_return_reports()
 					? '<span class="badge bg-light-primary text-primary">Official</span>'
 					: '<span class="badge bg-light-secondary text-secondary">Unofficial</span>';
 
-				$data[] = array(
+				$amt = (float)($item['amount'] ?? 0);
+				$debit_raw = ($mode == 'return') ? 0 : $amt;
+				$credit_raw = ($mode == 'return') ? $amt : 0;
+				$debit_amt = ($debit_raw > 0) ? '<span class="fw-bold">₹' . number_format($debit_raw, 2) . '</span>' : '—';
+				$credit_amt = ($credit_raw > 0) ? '<span class="fw-bold text-danger">₹' . number_format($credit_raw, 2) . '</span>' : '—';
+
+				$bank_detail = '—';
+				$method = strtolower($item['payment_method'] ?? '');
+				if ($method === 'cheque' || $method === 'bank') {
+					$bank_parts = [];
+					if (!empty($item['bank_name'])) {
+						$bank_parts[] = $item['bank_name'];
+					}
+					if (!empty($item['company_bank_account'])) {
+						$bank_parts[] = $item['company_bank_account'];
+					}
+					$bank_detail = !empty($bank_parts) ? htmlspecialchars(implode(' / ', $bank_parts)) : '—';
+				}
+
+				$row_data = array(
 					"sr_no"          => ++$sr_no,
+					"status"         => $status_badge,
 					"date"           => $item['date'] ? date('d M, Y', strtotime($item['date'])) : '-',
 					"inv_no"         => $item['inv_no'],
 					"customer_name"  => $item['customer_name'],
-					"amount"         => '₹' . number_format($item['amount'], 2),
+					"debit_amt"      => $debit_amt,
+					"credit_amt"     => $credit_amt,
+					"debit_raw"      => $debit_raw,
+					"credit_raw"     => $credit_raw,
 					"payment_mode"   => $mode_badge,
 					"payment_type"   => $type_badge,
-					"payment_method" => ucfirst($item['payment_method']),
-					"added_by_name"  => $item['added_by_name'],
+					"payment_method" => ucfirst($item['payment_method'] ?: '-'),
+					"bank_detail"    => $bank_detail,
+					"narration"      => !empty($item['narration']) ? nl2br(htmlspecialchars($item['narration'])) : '—',
+					"added_by_name"  => $item['added_by_name'] ?: '—',
 					"actions"        => $action
 				);
+				if ($scope === 'all') {
+					$row_data['company_name'] = !empty($item['company_name']) ? htmlspecialchars($item['company_name']) : '—';
+				} else {
+					$row_data['company_name'] = '';
+				}
+				$data[] = $row_data;
 			}
 		}
 
@@ -36205,7 +36286,7 @@ public function get_sales_return_reports()
 			"data"            => $data
 		);
 
-		echo json_encode($json_data);
+		echo json_encode($json_data, JSON_UNESCAPED_UNICODE);
 	}
 
 	public function add_reverse_payment_collection()
@@ -36616,12 +36697,14 @@ public function get_sales_return_reports()
 			$where .= " AND (DATE(tc.added_date) >= '" . $from . "' AND DATE(tc.added_date) <= '" . $to . "')";
 		}
 
-		$from_sql = " FROM transferred_cash tc LEFT JOIN company c ON c.id = tc.company_id ";
+		$from_sql = " FROM transferred_cash tc
+			LEFT JOIN company c ON c.id = tc.company_id
+			LEFT JOIN bank_accounts ba ON ba.id = tc.company_bank_from ";
 
 		$total_count = $this->db->query("SELECT tc.id" . $from_sql . $where)->num_rows();
 		$amount_query = $this->db->query("SELECT IFNULL(SUM(tc.amount), 0) as total_amount" . $from_sql . $where)->row_array();
 		$total_collection_amount = (float)($amount_query['total_amount'] ?? 0);
-		$query = $this->db->query("SELECT tc.*, c.name as from_company_name" . $from_sql . $where . " ORDER BY tc.id DESC LIMIT $start, $length");
+		$query = $this->db->query("SELECT tc.*, c.name as from_company_name, ba.bank_name" . $from_sql . $where . " ORDER BY tc.id DESC LIMIT $start, $length");
 
 		if (!empty($query)) {
 			$sr_no = $start;
@@ -36675,18 +36758,33 @@ public function get_sales_return_reports()
 						? '<span class="badge bg-light-success text-success">Cash</span>'
 						: '-');
 
+				$amt = (float)($item['amount'] ?? 0);
+				$bank_detail = '—';
+				if ($method_from === 'cheque' || $method_from === 'bank') {
+					$bank_parts = [];
+					if (!empty($item['bank_name'])) {
+						$bank_parts[] = $item['bank_name'];
+					}
+					if (!empty($item['company_bank_account_from'])) {
+						$bank_parts[] = $item['company_bank_account_from'];
+					}
+					$bank_detail = !empty($bank_parts) ? htmlspecialchars(implode(' / ', $bank_parts)) : '—';
+				}
+
 				$data[] = array(
 					"sr_no"          => ++$sr_no,
+					"status"         => $status_badge,
 					"date"           => $item['added_date'] ? date('d M, Y', strtotime($item['added_date'])) : '-',
 					"from_company"   => !empty($item['from_company_name']) ? htmlspecialchars($item['from_company_name']) : (!empty($item['company_name']) ? htmlspecialchars($item['company_name']) : '-'),
 					"method_from"    => $method_from_badge,
 					"payment_type"   => $ptype_badge,
-					"amount"         => '₹' . number_format((float)$item['amount'], 2),
+					"amount"         => '₹' . number_format($amt, 2),
+					"amount_raw"     => $amt,
+					"bank_detail"    => $bank_detail,
 					"remark"         => !empty($item['remark']) ? htmlspecialchars($item['remark']) : '-',
 					"transferred_by" => $item['added_by_name'] ?: '-',
 					"approved_by"    => !empty($item['approved_by_name']) ? htmlspecialchars($item['approved_by_name']) : '-',
 					"approval_date"  => (!empty($item['approval_date']) && $item['approval_date'] != '0000-00-00 00:00:00') ? date('d M, Y h:i A', strtotime($item['approval_date'])) : '-',
-					"status"         => $status_badge,
 					"actions"        => $action
 				);
 			}

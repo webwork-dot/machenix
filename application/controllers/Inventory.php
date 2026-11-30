@@ -1386,9 +1386,8 @@ class Inventory extends CI_Controller
         if ($this->session->userdata('inventory_login') != true) {
             redirect(site_url('login'), 'refresh');
         }
-        if ($this->input->is_ajax_request()) {
-            $this->inventory_model->get_payment_reconciliation();
-        }
+        header('Content-Type: application/json; charset=utf-8');
+        $this->inventory_model->get_payment_reconciliation();
     }
 
     // Payment Collection Starts (legacy alias: cash_collection)

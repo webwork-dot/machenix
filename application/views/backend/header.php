@@ -174,7 +174,8 @@ function handleCompanyChange(companyId) {
       if (response.status === 'success') {
         console.log('Company set successfully');
         // Redirect to inventory dashboard
-        window.location.href = '<?php echo site_url("inventory/dashboard"); ?>';
+        // window.location.href = '<?php echo site_url("inventory/dashboard"); ?>';
+        window.location.reload();
       } else {
         console.error('Error setting company:', response.message);
         alert('Error setting company. Please try again.');

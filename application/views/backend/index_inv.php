@@ -32,6 +32,39 @@
 	  html .menu-collapsed .content.app-content {
             padding: calc(0.5rem + 4.45rem + 1.3rem) 2rem 0;
         }
+	  /* Sidebar scroll fix: flex column + native scrollbar (table-cell + PerfectScrollbar was clipping) */
+	  body.vertical-layout .main-menu.menu-fixed {
+	      display: flex !important;
+	      flex-direction: column !important;
+	      top: 0 !important;
+	      bottom: 0 !important;
+	      height: 100vh !important;
+	      height: 100dvh !important;
+	      max-height: 100vh !important;
+	      max-height: 100dvh !important;
+	      overflow: hidden !important;
+	  }
+	  body.vertical-layout .main-menu > .navbar-header {
+	      flex: 0 0 auto !important;
+	      width: 100% !important;
+	  }
+	  body.vertical-layout .main-menu > .shadow-bottom {
+	      display: none !important;
+	  }
+	  body.vertical-layout .main-menu > .main-menu-content {
+	      flex: 1 1 auto !important;
+	      min-height: 0 !important;
+	      height: auto !important;
+	      max-height: none !important;
+	      overflow-x: hidden !important;
+	      overflow-y: scroll !important;
+	      padding-bottom: 5rem !important;
+	      -webkit-overflow-scrolling: touch;
+	  }
+	  body.vertical-layout .main-menu .navigation {
+	      overflow: visible !important;
+	      padding-bottom: 4rem !important;
+	  }
 	  </style>
    </head>
    
@@ -66,7 +99,7 @@
       <!-- HEADER -->
     <?php include 'header.php'; ?>
 
-      <div class="main-menu menu-fixed menu-light menu-accordion menu-shadow" data-scroll-to-active="true">
+      <div class="main-menu menu-fixed menu-light menu-accordion menu-shadow menu-native-scroll" data-scroll-to-active="true">
          <div class="navbar-header">
             <ul class="nav navbar-nav flex-row">
                <li class="nav-item me-auto">
@@ -165,4 +198,51 @@ var skin_layout=localStorage.getItem('light-layout-current-skin');
  window.onbeforeunload = function () {
     window.scrollTo(0, 0);
 }
+
+/* Kill PerfectScrollbar so the flex + overflow-y:scroll CSS can work */
+(function enableNativeMenuScroll() {
+  function apply() {
+    var menu = document.querySelector('.main-menu');
+    var content = document.querySelector('.main-menu > .main-menu-content');
+    if (!menu || !content) return;
+
+    try {
+      if (window.app && app.menu && app.menu.manualScroller) {
+        if (app.menu.manualScroller.obj) {
+          app.menu.manualScroller.obj.destroy();
+          app.menu.manualScroller.obj = null;
+        }
+        app.menu.manualScroller.init = function () {};
+        app.menu.manualScroller.update = function () {};
+      }
+    } catch (e) {}
+
+    menu.classList.add('menu-native-scroll');
+    content.classList.remove('ps');
+    var rails = content.querySelectorAll('.ps__rail-x, .ps__rail-y');
+    for (var i = 0; i < rails.length; i++) rails[i].parentNode.removeChild(rails[i]);
+
+    content.style.setProperty('overflow-y', 'scroll', 'important');
+    content.style.setProperty('overflow-x', 'hidden', 'important');
+    content.style.setProperty('min-height', '0', 'important');
+    content.style.setProperty('height', 'auto', 'important');
+    content.style.setProperty('max-height', 'none', 'important');
+    content.style.setProperty('flex', '1 1 auto', 'important');
+  }
+
+  if (window.jQuery) {
+    $(window).on('load', function () {
+      apply();
+      setTimeout(apply, 50);
+      setTimeout(apply, 500);
+      setTimeout(apply, 1500);
+    });
+    $(apply);
+  } else {
+    window.addEventListener('load', function () {
+      apply();
+      setTimeout(apply, 500);
+    });
+  }
+})();
 </script>

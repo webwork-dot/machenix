@@ -13,7 +13,6 @@
     $navigation = isset($navigation) ? $navigation : '';
 ?>
 
-<div class="main-menu-content">
     <ul class="navigation navigation-main" id="main-menu-navigation" data-menu="menu-navigation">
         <li class="nav-item <?php if ($page_name == 'dashboard' || $page_name == 'sales_dashboard' || $page_name == 'purchase_dashboard' || $page_name == 'pnl_report') echo 'active';?>">
         	<a class="d-flex align-items-center" href="<?php echo site_url('inventory/dashboard'); ?>">
@@ -592,11 +591,14 @@
             } elseif (is_access('776')) {
                 $cash_book_url = base_url() . 'inventory/cash-book?tab=transferred';
             }
+            $pending_cash_transfer_count = is_access('775')
+                ? $this->counter_model->pending_cash_transfer($this->session->userdata('company_id'))
+                : 0;
         ?>
         <li class="nav-item <?php if($page_name == 'petty_cash' || $page_name == 'petty_cash_add' || $page_name == 'petty_cash_edit' || $page_name == 'cash_book') echo 'active'; ?>">
             <a class="d-flex align-items-center " href="<?php echo $cash_book_url; ?>">
                 <i class="feather icon-book"></i>
-                <span class="menu-title text-truncate">Cash Book</span>
+                <span class="menu-title text-truncate">Cash Book <?php if ($pending_cash_transfer_count > 0) { ?><span class="badge bg-danger rounded-pill"><?= $pending_cash_transfer_count; ?></span><?php } ?></span>
             </a>
         </li>
         <?php } ?>
@@ -609,11 +611,14 @@
             } elseif (is_access('813')) {
                 $bank_book_url = base_url() . 'inventory/bank-book?tab=transferred';
             }
+            $pending_bank_transfer_count = is_access('812')
+                ? $this->counter_model->pending_bank_transfer($this->session->userdata('company_id'))
+                : 0;
         ?>
         <li class="nav-item <?php if($page_name == 'bank_book') echo 'active'; ?>">
             <a class="d-flex align-items-center " href="<?php echo $bank_book_url; ?>">
                 <i class="feather icon-credit-card"></i>
-                <span class="menu-title text-truncate">Bank Book</span>
+                <span class="menu-title text-truncate">Bank Book <?php if ($pending_bank_transfer_count > 0) { ?><span class="badge bg-danger rounded-pill"><?= $pending_bank_transfer_count; ?></span><?php } ?></span>
             </a>
         </li>
         <?php } ?>
@@ -624,12 +629,13 @@
                 $recon_url = base_url() . 'inventory/payment-reconciliation?status=pending';
             } elseif (is_access('849')) {
                 $recon_url = base_url() . 'inventory/payment-reconciliation?status=approved';
-            } 
+            }
+            $pending_reconciliation_count = $this->counter_model->pending_payment_reconciliation($this->session->userdata('company_id'));
         ?>
         <li class="nav-item <?php if($page_name == 'payment_reconciliation') echo 'active'; ?>">
             <a class="d-flex align-items-center " href="<?php echo $recon_url; ?>">
                 <i class="feather icon-check-square"></i>
-                <span class="menu-title text-truncate">Payment Reconcilation</span>
+                <span class="menu-title text-truncate">Payment Reconcilation <?php if ($pending_reconciliation_count > 0) { ?><span class="badge bg-danger rounded-pill"><?= $pending_reconciliation_count; ?></span><?php } ?></span>
             </a>
         </li>
         <?php } ?>
@@ -639,15 +645,15 @@
                 $collection_url = base_url() . 'inventory/payment-collection?status=pending';
             } elseif (is_access('871')) {
                 $collection_url = base_url() . 'inventory/payment-collection?status=received';
-            } 
+            }
+            $pending_collection_count = $this->counter_model->pending_payment_collection($this->session->userdata('company_id'));
         ?>
         <li class="nav-item <?php if($page_name == 'cash_collection') echo 'active'; ?>">
             <a class="d-flex align-items-center " href="<?php echo $collection_url; ?>">
                 <i class="feather icon-inbox"></i>
-                <span class="menu-title text-truncate">Payment Collection</span>
+                <span class="menu-title text-truncate">Payment Collection <?php if ($pending_collection_count > 0) { ?><span class="badge bg-danger rounded-pill"><?= $pending_collection_count; ?></span><?php } ?></span>
             </a>
         </li>
         <?php } ?>
 
     </ul>
-</div>
