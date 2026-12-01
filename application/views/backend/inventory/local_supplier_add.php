@@ -19,6 +19,25 @@
             </div>
           </div>
           <div class="col-12 col-sm-4 mb-1">
+            <div class="form-group" style="margin-top: 30px;">
+              <div class="form-check">
+                <input type="checkbox" class="form-check-input" name="is_company_supplier" id="is_company_supplier" value="1">
+                <label class="form-check-label" for="is_company_supplier">Company Supplier</label>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-sm-4 mb-1" id="company_supplier_wrap" style="display:none;">
+            <div class="form-group">
+              <label>Select Company <span class="required">*</span></label>
+              <select class="form-select select2" name="company_supplier_id" id="company_supplier_id">
+                <option value="">Select Company</option>
+                <?php foreach(($link_companies ?? []) as $link_company){ ?>
+                  <option value="<?php echo $link_company['id']; ?>"><?php echo $link_company['name']; ?></option>
+                <?php } ?>
+              </select>
+            </div>
+          </div>
+          <div class="col-12 col-sm-4 mb-1">
             <div class="form-group">
               <label>Contact Person Name </label>
               <input type="text" class="form-control" placeholder="Enter Contact Name" name="contact_name">
@@ -239,7 +258,21 @@ function validatePNGFile(input) {
   return true;
 }
 
+  function toggleCompanySupplier() {
+    var enabled = $('#is_company_supplier').is(':checked');
+    if (enabled) {
+      $('#company_supplier_wrap').show();
+      $('#company_supplier_id').prop('required', true);
+    } else {
+      $('#company_supplier_wrap').hide();
+      $('#company_supplier_id').prop('required', false).val('').trigger('change');
+    }
+  }
+
   $(document).ready(function () {
+    $('#is_company_supplier').on('change', toggleCompanySupplier);
+    toggleCompanySupplier();
+
     $(document).on('focus', '.state_id + .select2 .select2-selection', function () {
       $('.state_id').select2('open');
     });

@@ -4029,8 +4029,11 @@ class Inventory extends CI_Controller
         $page_data['states']     = $this->crud_model->get_states_by_country(101);
         $page_data['companies'] = $this->common_model->getSessionCompanies();
         $page_data['navigation']  = 'customer';
+        $session_company_id = (int) $this->session->userdata('company_id');
 
         if ($param1 == 'customer_add') {
+            $used_link_ids = $this->common_model->getUsedCompanyCustomerIds($session_company_id);
+            $page_data['link_companies'] = $this->common_model->getLinkCompanies($used_link_ids);
             $page_data['page_name']  = 'customer_add';
             $page_data['page_title'] = 'Add Customer';
             $this->load->view('backend/index', $page_data);
@@ -4039,6 +4042,8 @@ class Inventory extends CI_Controller
             $page_data['data']       = $data;
             $page_data['citys']      = $this->crud_model->get_city_by_state($data['state_id']);
             $page_data['staffs']      =  $this->inventory_model->get_staff_by_company_ids(explode(',', $data['company_id']), 'array');
+            $used_link_ids = $this->common_model->getUsedCompanyCustomerIds($session_company_id, (int) $param2);
+            $page_data['link_companies'] = $this->common_model->getLinkCompanies($used_link_ids);
             $page_data['page_name']  = 'customer_edit';
             $page_data['id']         = $param2;
             $page_data['page_title'] = 'Edit Customer';
@@ -4662,12 +4667,7 @@ class Inventory extends CI_Controller
             $where_wh['company_id'] = $company_id;
         }
         $page_data['warehouse_list'] = $this->common_model->selectWhere('warehouse', $where_wh, 'ASC', 'name');
-
-        $this->db->where('is_deleted', 0);
-        if (!empty($company_id)) {
-            $this->db->where('id !=', $company_id);
-        }
-        $page_data['company_list'] = $this->db->order_by('name', 'ASC')->get('company')->result_array();
+        $page_data['company_list'] = $this->common_model->getSessionCompanyCustomers($company_id);
 
         $page_data['other_charges'] = $this->db->get_where('other_charges', ['is_delete' => 0])->result_array();
         $page_data['states'] = $this->crud_model->get_states_by_country(101);
@@ -5224,36 +5224,61 @@ class Inventory extends CI_Controller
             return;
         }
 
-        $company_id = $this->input->post('company_id', true);
-        if ($company_id) {
-            $company = $this->db->get_where('company', ['id' => $company_id])->row_array();
-            if ($company) {
+        // Company Sales posts company-customer id as company_id / customer_id
+        $customer_id = (int) $this->input->post('customer_id', true);
+        if ($customer_id <= 0) {
+            $customer_id = (int) $this->input->post('company_id', true);
+        }
+
+        if ($customer_id > 0) {
+            $customer = $this->db->get_where('customer', [
+                'id' => $customer_id,
+                'is_deleted' => 0,
+                'is_company_customer' => 1,
+            ])->row_array();
+
+            if ($customer) {
+                $details = [
+                    "state_id" => $customer['state_id'],
+                    "city_id"  => $customer['city_id'],
+                    "pincode"  => $customer['pincode'],
+                    "address"  => $customer['address'],
+                    "gst_name" => $customer['gst_name'],
+                    "gst_no"   => $customer['gst_no'],
+                ];
+
+                // Fallback to linked company master when customer address/GST empty
+                $linked_company_id = (int) ($customer['customer_company_id'] ?? 0);
+                if ($linked_company_id > 0) {
+                    $company = $this->db->get_where('company', ['id' => $linked_company_id, 'is_deleted' => 0])->row_array();
+                    if ($company) {
+                        foreach (['state_id', 'city_id', 'pincode', 'address', 'gst_name', 'gst_no'] as $key) {
+                            if ($details[$key] === null || $details[$key] === '') {
+                                $details[$key] = $company[$key] ?? $details[$key];
+                            }
+                        }
+                    }
+                }
+
                 $city_html = '<option value="">Select City</option>';
-                if ($company['state_id']) {
-                    $cities = $this->crud_model->get_city_by_state($company['state_id']);
+                if (!empty($details['state_id'])) {
+                    $cities = $this->crud_model->get_city_by_state($details['state_id']);
                     foreach ($cities as $cit) {
-                        $selected = ($cit['id'] == $company['city_id']) ? 'selected' : '';
+                        $selected = ($cit['id'] == $details['city_id']) ? 'selected' : '';
                         $city_html .= '<option value="' . $cit['id'] . '" ' . $selected . '>' . $cit['name'] . '</option>';
                     }
                 }
 
                 echo json_encode([
                     "status" => 200,
-                    "data" => [
-                        "state_id" => $company['state_id'],
-                        "city_id"  => $company['city_id'],
-                        "pincode"  => $company['pincode'],
-                        "address"  => $company['address'],
-                        "gst_name" => $company['gst_name'],
-                        "gst_no"   => $company['gst_no']
-                    ],
+                    "data" => $details,
                     "city_html" => $city_html
                 ]);
             } else {
-                echo json_encode(["status" => 404, "message" => "Company not found"]);
+                echo json_encode(["status" => 404, "message" => "Company customer not found"]);
             }
         } else {
-            echo json_encode(["status" => 400, "message" => "Invalid company ID"]);
+            echo json_encode(["status" => 400, "message" => "Invalid company customer ID"]);
         }
     }
 

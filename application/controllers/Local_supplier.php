@@ -37,6 +37,9 @@ class Local_supplier extends CI_Controller
         if ($this->session->userdata('inventory_login') != true) {
             redirect(site_url('login'), 'refresh');
         }
+        $session_company_id = (int) $this->session->userdata('company_id');
+        $used_link_ids = $this->common_model->getUsedCompanySupplierIds($session_company_id);
+        $page_data['link_companies'] = $this->common_model->getLinkCompanies($used_link_ids);
         $page_data['countries']     = $this->crud_model->get_countries();
         $page_data['states']     = array(); // Start with empty states for add mode
         $page_data['page_name']  = 'local_supplier_add';
@@ -50,6 +53,9 @@ class Local_supplier extends CI_Controller
             redirect(site_url('login'), 'refresh');
         }
 
+        $session_company_id = (int) $this->session->userdata('company_id');
+        $used_link_ids = $this->common_model->getUsedCompanySupplierIds($session_company_id, (int) $id);
+        $page_data['link_companies'] = $this->common_model->getLinkCompanies($used_link_ids);
         $page_data['countries']     = $this->crud_model->get_countries();
         $data                    = $this->local_supplier_model->get_supplier_by_id($id)->row_array();
         $page_data['data']       = $data;

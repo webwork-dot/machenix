@@ -138,6 +138,27 @@
                 </div>
               </div>
             </div>
+            <?php if($navigation != 'leads'){ ?>
+            <div class="col-12 col-sm-3 mb-1">
+              <div class="form-group" style="margin-top: 30px;">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" name="is_company_customer" id="is_company_customer" value="1">
+                  <label class="form-check-label" for="is_company_customer">Company Customer</label>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-3 mb-1" id="company_customer_wrap" style="display:none;">
+              <div class="form-group">
+                <label>Select Company <span class="required">*</span></label>
+                <select class="form-select select2" name="customer_company_id" id="customer_company_id">
+                  <option value="">Select Company</option>
+                  <?php foreach(($link_companies ?? []) as $link_company){ ?>
+                    <option value="<?php echo $link_company['id']; ?>"><?php echo $link_company['name']; ?></option>
+                  <?php } ?>
+                </select>
+              </div>
+            </div>
+            <?php } ?>
           </div>
 
           <div class="row">
@@ -383,7 +404,21 @@
 
   }
 
+  function toggleCompanyCustomer() {
+    var enabled = $('#is_company_customer').is(':checked');
+    if (enabled) {
+      $('#company_customer_wrap').show();
+      $('#customer_company_id').prop('required', true);
+    } else {
+      $('#company_customer_wrap').hide();
+      $('#customer_company_id').prop('required', false).val('').trigger('change');
+    }
+  }
+
   $(document).ready(function () {
+    $('#is_company_customer').on('change', toggleCompanyCustomer);
+    toggleCompanyCustomer();
+
     $(document).on('focus', '#staff_id + .select2 .select2-selection', function () {
       $('#staff_id').select2('open');
     });

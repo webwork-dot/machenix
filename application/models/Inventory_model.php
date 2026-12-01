@@ -13778,10 +13778,53 @@ class Inventory_model extends CI_Model
 
 		$is_distributor = ($this->input->post('is_distributor') == 1) ? 1 : 0;
 
+		$is_company_customer = 0;
+		$customer_company_id = null;
+		$customer_company_name = null;
+		$session_company_id = (int) $this->session->userdata('company_id');
+
+		if ($type != 'leads' && (int) $this->input->post('is_company_customer') === 1) {
+			$customer_company_id = (int) $this->input->post('customer_company_id');
+			if ($customer_company_id <= 0) {
+				return simple_json_output([
+					"status"  => 400,
+					"message" => "Please select a company for Company Customer."
+				]);
+			}
+			if ($session_company_id > 0 && $customer_company_id === $session_company_id) {
+				return simple_json_output([
+					"status"  => 400,
+					"message" => "Cannot link the current session company as Company Customer."
+				]);
+			}
+			if ($this->common_model->companyCustomerLinkExists($session_company_id, $customer_company_id)) {
+				return simple_json_output([
+					"status"  => 400,
+					"message" => "This company customer is already added for the current company."
+				]);
+			}
+			$target_company = $this->db->select('id, name')
+				->where('id', $customer_company_id)
+				->where('is_deleted', 0)
+				->get('company')
+				->row_array();
+			if (empty($target_company)) {
+				return simple_json_output([
+					"status"  => 400,
+					"message" => "Selected company not found."
+				]);
+			}
+			$is_company_customer = 1;
+			$customer_company_name = $target_company['name'];
+		}
+
 		$data = array(
 			"company_id"     => implode(',', $company_id),
 			"type"   				 => $type,
 			"is_distributor" => $is_distributor,
+			"is_company_customer" => $is_company_customer,
+			"customer_company_id" => $customer_company_id,
+			"customer_company_name" => $customer_company_name,
 			"company_name"   => $company_name,
 			"address"        => $address,
 			"address_2"      => $address_2,
@@ -13826,6 +13869,24 @@ class Inventory_model extends CI_Model
 
 		if($this->db->insert('customer', $data)) {
 			$customer_id = $this->db->insert_id();
+
+			if ($is_company_customer === 1 && $session_company_id > 0 && $customer_company_id > 0) {
+				$this->common_model->ensureReciprocalLocalSupplier($session_company_id, $customer_company_id, [
+					'address'      => $address,
+					'address_2'    => $address_2,
+					'pincode'      => $pincode_digits,
+					'contact_name' => $owner_name,
+					'contact_no'   => $owner_mobile_digits,
+					'email'        => $owner_email,
+					'gst_name'     => $gst_name,
+					'gst_no'       => $gst_no,
+					'state_id'     => $state_id,
+					'state_name'   => $state_name,
+					'city_id'      => $city_id,
+					'city_name'    => $city_name,
+				]);
+			}
+
 			$logs = [
 				"customer_id" 		=> $customer_id,
 				"action"      		=> "create",
@@ -13991,10 +14052,67 @@ class Inventory_model extends CI_Model
 		// --- data (same as add) ---
 		$is_distributor = ($this->input->post('is_distributor') == 1) ? 1 : 0;
 
+		$session_company_id = (int) $this->session->userdata('company_id');
+		$was_company_customer = (int) ($old['is_company_customer'] ?? 0);
+		$is_company_customer = $was_company_customer;
+		$customer_company_id = $old['customer_company_id'] ?? null;
+		$customer_company_name = $old['customer_company_name'] ?? null;
+		$newly_linked_company_customer = false;
+
+		if ($type != 'leads') {
+			if ($was_company_customer === 1) {
+				// Keep existing company link; do not allow change
+				$is_company_customer = 1;
+				$customer_company_id = $old['customer_company_id'] ?? null;
+				$customer_company_name = $old['customer_company_name'] ?? null;
+			} elseif ((int) $this->input->post('is_company_customer') === 1) {
+				$customer_company_id = (int) $this->input->post('customer_company_id');
+				if ($customer_company_id <= 0) {
+					return simple_json_output([
+						"status"  => 400,
+						"message" => "Please select a company for Company Customer."
+					]);
+				}
+				if ($session_company_id > 0 && $customer_company_id === $session_company_id) {
+					return simple_json_output([
+						"status"  => 400,
+						"message" => "Cannot link the current session company as Company Customer."
+					]);
+				}
+				if ($this->common_model->companyCustomerLinkExists($session_company_id, $customer_company_id, $id)) {
+					return simple_json_output([
+						"status"  => 400,
+						"message" => "This company customer is already added for the current company."
+					]);
+				}
+				$target_company = $this->db->select('id, name')
+					->where('id', $customer_company_id)
+					->where('is_deleted', 0)
+					->get('company')
+					->row_array();
+				if (empty($target_company)) {
+					return simple_json_output([
+						"status"  => 400,
+						"message" => "Selected company not found."
+					]);
+				}
+				$is_company_customer = 1;
+				$customer_company_name = $target_company['name'];
+				$newly_linked_company_customer = true;
+			} else {
+				$is_company_customer = 0;
+				$customer_company_id = null;
+				$customer_company_name = null;
+			}
+		}
+
 		$data = array(
 			"type"   				 => $type,
 			"company_id"     => is_array($company_id) ? implode(',', $company_id) : (string) $company_id,
 			"is_distributor" => $is_distributor,
+			"is_company_customer" => $is_company_customer,
+			"customer_company_id" => $customer_company_id,
+			"customer_company_name" => $customer_company_name,
 			"company_name"   => $company_name,
 			"address"        => $address,
 			"address_2"      => $address_2,
@@ -14049,6 +14167,23 @@ class Inventory_model extends CI_Model
 
 		$this->db->where('id', $id);
 		$updated = $this->db->update('customer', $data);
+
+		if ($updated && $newly_linked_company_customer && $session_company_id > 0 && (int) $customer_company_id > 0) {
+			$this->common_model->ensureReciprocalLocalSupplier($session_company_id, (int) $customer_company_id, [
+				'address'      => $address,
+				'address_2'    => $address_2,
+				'pincode'      => $pincode_digits,
+				'contact_name' => $owner_name,
+				'contact_no'   => $owner_mobile_digits,
+				'email'        => $owner_email,
+				'gst_name'     => $gst_name,
+				'gst_no'       => $gst_no,
+				'state_id'     => $state_id,
+				'state_name'   => $state_name,
+				'city_id'      => $city_id,
+				'city_name'    => $city_name,
+			]);
+		}
 
 		if ($updated && !empty($changed)) {
 			$logs = [
@@ -14291,6 +14426,26 @@ class Inventory_model extends CI_Model
 			"message" => get_phrase('customer_deleted_successfully'),
 			"url" => $this->session->userdata('previous_url'),
 		);
+
+		$customer = $this->db->select('id, is_company_customer')
+			->where('id', (int) $id)
+			->where('is_deleted', 0)
+			->get('customer')
+			->row_array();
+
+		if (empty($customer)) {
+			return simple_json_output([
+				"status" => 404,
+				"message" => "Customer not found."
+			]);
+		}
+
+		if ((int) ($customer['is_company_customer'] ?? 0) === 1) {
+			return simple_json_output([
+				"status" => 400,
+				"message" => "Company customer cannot be deleted."
+			]);
+		}
 
 		$data['is_deleted'] = '1';
 		$this->db->where('id', $id);
@@ -14753,7 +14908,7 @@ class Inventory_model extends CI_Model
 		endif;
 
 		$total_count = $this->db->query("SELECT id FROM customer WHERE (is_deleted='0') $keyword_filter ORDER BY id ASC")->num_rows();
-		$query = $this->db->query("SELECT id, company_name, gst_name, gst_no, city_name, state_name, pincode, added_by_id, added_by_name, added_by_user_id, is_distributor, owner_name, owner_mobile, owner_whatsapp, owner_email, status, status_date, status_label, move_date, is_move, type,
+		$query = $this->db->query("SELECT id, company_name, gst_name, gst_no, city_name, state_name, pincode, added_by_id, added_by_name, added_by_user_id, is_distributor, is_company_customer, owner_name, owner_mobile, owner_whatsapp, owner_email, status, status_date, status_label, move_date, is_move, type,
 			(SELECT first_name FROM sys_users WHERE id = customer.added_by_id LIMIT 1) AS salesperson_name,
 			(SELECT first_name FROM sys_users WHERE id = customer.added_by_user_id LIMIT 1) AS added_by_user_name
 			FROM customer WHERE (is_deleted='0') $keyword_filter ORDER BY id DESC LIMIT $start, $length");
@@ -14825,7 +14980,7 @@ class Inventory_model extends CI_Model
 							if (is_access('511')) {
 								$menu .= '<a class="dropdown-item" href="' . $edit_url . '"><i class="fa fa-edit" aria-hidden="true"></i> Edit</a>';
 							}
-							if (is_access('512')) {
+							if (is_access('512') && (int) ($item['is_company_customer'] ?? 0) !== 1) {
 								$menu .= '<a class="dropdown-item" href="javascript:void(0)" onclick="' . $delete_url . '"><i class="fa fa-trash" aria-hidden="true"></i> Cancel</a>';
 							}
 							if (is_access('513')) {
@@ -17446,12 +17601,28 @@ class Inventory_model extends CI_Model
 					"message" => 'Order No Duplication'
 				);
 			} else {
-				$customer_id = $this->input->post('customer_id');
-				if ($customer_id != '') {
-					$customer_name = $this->common_model->selectByidParam($customer_id, 'company', 'name');
-				} else {
-					$customer_name = '';
+				$customer_id = (int) $this->input->post('customer_id');
+				$company_customer = null;
+				if ($customer_id > 0) {
+					$company_customer = $this->db->get_where('customer', [
+						'id' => $customer_id,
+						'is_deleted' => 0,
+						'is_company_customer' => 1,
+					])->row_array();
 				}
+				if (empty($company_customer) || empty($company_customer['customer_company_id'])) {
+					$this->db->trans_rollback();
+					return simple_json_output([
+						"status" => 400,
+						"message" => "Please select a valid company customer."
+					]);
+				}
+
+				$customer_name = $company_customer['company_name'];
+				$buyer_company_id = (int) $company_customer['customer_company_id'];
+				$buyer_company_name = !empty($company_customer['customer_company_name'])
+					? $company_customer['customer_company_name']
+					: (string) $this->common_model->selectByidParam($buyer_company_id, 'company', 'name');
 
 				$warehouse_id = $this->input->post('warehouse_id');
 				if ($warehouse_id != '') {
@@ -17462,6 +17633,16 @@ class Inventory_model extends CI_Model
 
 				$company_id = $this->session->userdata('company_id');
 				$company_name = $this->common_model->selectByidParam($company_id, 'company', 'name');
+
+				// PO supplier lives on buyer company B representing session company A
+				$po_supplier = $this->common_model->getCompanySupplierByLink($buyer_company_id, (int) $company_id);
+				if (empty($po_supplier)) {
+					$this->db->trans_rollback();
+					return simple_json_output([
+						"status" => 400,
+						"message" => "Company supplier link not found for the selected company customer. Please create the company supplier first."
+					]);
+				}
 
 				$round_of       	= ($this->input->post('round_of') != '') ? $this->input->post('round_of') : 0;
 				$gst_type       	= clean_and_escape($this->input->post('gst_type'));
@@ -17495,6 +17676,14 @@ class Inventory_model extends CI_Model
 				$data['narration']         		= ($this->input->post('narration'));
 				$data['gst_type']     	   		= $gst_type;
 				$data['is_approved']			= 1;
+
+				// Kept outside $data until after sales_order insert (not SO columns)
+				$po_meta = array(
+					'buyer_company_id'   => $buyer_company_id,
+					'buyer_company_name' => $buyer_company_name,
+					'po_supplier_id'     => (int) $po_supplier['id'],
+					'po_supplier_name'   => $po_supplier['name'],
+				);
 				$data['igst_per']     	   		= 0;
 				$data['cgst_per']     	   		= 0;
 				$data['sgst_per']     	   		= 0;
@@ -17809,7 +17998,7 @@ class Inventory_model extends CI_Model
 					}
 
 					// Create Local Purchase In entry for the buyer company
-					$po_id = $this->add_company_purchase_order_entry($order_id, $data);
+					$po_id = $this->add_company_purchase_order_entry($order_id, array_merge($data, $po_meta));
 
 					$log_data = array(
 						'parent_id'      => $order_id,
@@ -17862,12 +18051,13 @@ class Inventory_model extends CI_Model
 
 	public function add_company_purchase_order_entry($order_id, $data)
 	{
-		$customer_id   = $data['customer_id'] ?? '';
-		$customer_name = $data['customer_name'] ?? '';
-		$company_id    = $data['company_id'] ?? '';
-		$company_name  = $data['company_name'] ?? '';
-		$warehouse_id  = $data['warehouse_id'] ?? '';
-		$warehouse_name= $data['warehouse_name'] ?? '';
+		$buyer_company_id   = $data['buyer_company_id'] ?? ($data['customer_id'] ?? '');
+		$buyer_company_name = $data['buyer_company_name'] ?? ($data['customer_name'] ?? '');
+		$po_supplier_id     = $data['po_supplier_id'] ?? ($data['company_id'] ?? '');
+		$po_supplier_name   = $data['po_supplier_name'] ?? ($data['company_name'] ?? '');
+		$company_id         = $data['company_id'] ?? '';
+		$warehouse_id       = $data['warehouse_id'] ?? '';
+		$warehouse_name     = $data['warehouse_name'] ?? '';
 
 		// $po_voucher_no = $this->get_po_voucher_no();
 		// $this->update_voucher_no($po_voucher_no);
@@ -17878,10 +18068,10 @@ class Inventory_model extends CI_Model
 			'refrence_no'                => $order_id,
 			'date'                       => $data['date'] ?? date('Y-m-d'),
 			'delivery_date'              => $data['date'] ?? date('Y-m-d'),
-			'company_id'                 => $customer_id, // Target/Buyer company
-			'company_name'               => $customer_name,
-			'supplier_id'                => $company_id, // Session/Seller company
-			'supplier_name'              => $company_name,
+			'company_id'                 => $buyer_company_id, // Target/Buyer company B
+			'company_name'               => $buyer_company_name,
+			'supplier_id'                => $po_supplier_id, // Company supplier of A inside B
+			'supplier_name'              => $po_supplier_name,
 			// 'warehouse_id'               => $warehouse_id,
 			// 'warehouse_name'             => $warehouse_name,
 			'billing_address'            => $data['billing_address'] ?? '',
@@ -17978,7 +18168,7 @@ class Inventory_model extends CI_Model
 
 							$data_po_prod = array(
 								'parent_id'           => $po_id,
-								'supplier_id'         => $company_id, // Session company
+								'supplier_id'         => $po_supplier_id,
 								'is_replace'          => $is_replace,
 								'product_type'        => $product['type'] ?: 'ready',
 								'product_id'          => $product_id,
@@ -18079,6 +18269,21 @@ class Inventory_model extends CI_Model
 			return ['is_intercompany' => false];
 		}
 
+		// Company customer owned by session A representing warehouse company B
+		$company_customer = $this->common_model->getCompanyCustomerByLink($session_company_id, $seller_company_id);
+		if (empty($company_customer)) {
+			throw new Exception('Company customer link not found for the selected warehouse company. Please create the company customer first.');
+		}
+
+		$buyer_company_id = (int) ($company_customer['customer_company_id'] ?? $seller_company_id);
+		// PO supplier lives on buyer company B representing session company A
+		$po_supplier = $this->common_model->getCompanySupplierByLink($buyer_company_id, $session_company_id);
+		if (empty($po_supplier)) {
+			throw new Exception('Company supplier link not found for the warehouse company. Please create the company supplier first.');
+		}
+		$po_supplier_id = (int) $po_supplier['id'];
+		$po_supplier_name = $po_supplier['name'];
+
 		$company_b = $this->db->get_where('company', ['id' => $seller_company_id])->row_array();
 		$company_a = $this->db->get_where('company', ['id' => $session_company_id])->row_array();
 
@@ -18088,6 +18293,16 @@ class Inventory_model extends CI_Model
 
 		$seller_company_name = $company_b['name'] ?? $this->common_model->selectByidParam($seller_company_id, 'company', 'name');
 		$buyer_company_name  = $company_a['name'] ?? $this->common_model->selectByidParam($session_company_id, 'company', 'name');
+		$auto_customer_id = (int) $company_customer['id'];
+		$auto_customer_name = $company_customer['company_name'];
+
+		// Prefer company-customer address/GST; fallback to session company master
+		$bill_state_id = !empty($company_customer['state_id']) ? $company_customer['state_id'] : ($company_a['state_id'] ?? NULL);
+		$bill_city_id = !empty($company_customer['city_id']) ? $company_customer['city_id'] : ($company_a['city_id'] ?? NULL);
+		$bill_pincode = ($company_customer['pincode'] !== null && $company_customer['pincode'] !== '') ? $company_customer['pincode'] : ($company_a['pincode'] ?? '');
+		$bill_address = ($company_customer['address'] !== null && $company_customer['address'] !== '') ? $company_customer['address'] : ($company_a['address'] ?? '');
+		$bill_gst_name = ($company_customer['gst_name'] !== null && $company_customer['gst_name'] !== '') ? $company_customer['gst_name'] : ($company_a['gst_name'] ?? ($company_a['name'] ?? ''));
+		$bill_gst_no = ($company_customer['gst_no'] !== null && $company_customer['gst_no'] !== '') ? $company_customer['gst_no'] : ($company_a['gst_no'] ?? '');
 
 		$x_value_arr            = $this->input->post('x_value') ?: [];
 		$product_id_arr         = $this->input->post('product_id') ?: [];
@@ -18282,8 +18497,8 @@ class Inventory_model extends CI_Model
 			'order_no'               => $b_order_no,
 			'refrence_no'            => clean_and_escape($this->input->post('refrence_no')),
 			'date'                   => $this->input->post('date') ?: date('Y-m-d'),
-			'customer_id'            => $session_company_id, // Company A
-			'customer_name'          => $buyer_company_name,
+			'customer_id'            => $auto_customer_id, // Company customer (A → B)
+			'customer_name'          => $auto_customer_name,
 			'warehouse_id'           => $selected_warehouse_id,
 			'warehouse_name'         => $seller_warehouse_name,
 			'company_id'             => $seller_company_id, // Company B
@@ -18307,22 +18522,22 @@ class Inventory_model extends CI_Model
 			'grand_total'            => $grand_total,
 			'other_charges_name'     => '',
 			'other_charges_amount'   => 0,
-			'shipping_state_id'      => $company_a['state_id'] ?? NULL,
-			'shipping_state_name'    => !empty($company_a['state_id']) ? (string)$this->common_model->get_state_name($company_a['state_id']) : '',
-			'shipping_city_id'       => $company_a['city_id'] ?? NULL,
-			'shipping_city_name'     => !empty($company_a['city_id']) ? (string)$this->common_model->get_city_name($company_a['city_id']) : '',
-			'shipping_pincode'       => $company_a['pincode'] ?? '',
-			'shipping_gst'           => $company_a['name'] ?? '',
-			'shipping_gst_no'        => $company_a['gst_no'] ?? '',
-			'shipping_address'       => $company_a['address'] ?? '',
-			'billing_state_id'       => $company_a['state_id'] ?? NULL,
-			'billing_state_name'     => !empty($company_a['state_id']) ? (string)$this->common_model->get_state_name($company_a['state_id']) : '',
-			'billing_city_id'        => $company_a['city_id'] ?? NULL,
-			'billing_city_name'      => !empty($company_a['city_id']) ? (string)$this->common_model->get_city_name($company_a['city_id']) : '',
-			'billing_pincode'        => $company_a['pincode'] ?? '',
-			'billing_gst'            => $company_a['name'] ?? '',
-			'billing_gst_no'         => $company_a['gst_no'] ?? '',
-			'billing_address'        => $company_a['address'] ?? '',
+			'shipping_state_id'      => $bill_state_id,
+			'shipping_state_name'    => !empty($bill_state_id) ? (string)$this->common_model->get_state_name($bill_state_id) : '',
+			'shipping_city_id'       => $bill_city_id,
+			'shipping_city_name'     => !empty($bill_city_id) ? (string)$this->common_model->get_city_name($bill_city_id) : '',
+			'shipping_pincode'       => $bill_pincode,
+			'shipping_gst'           => $bill_gst_name,
+			'shipping_gst_no'        => $bill_gst_no,
+			'shipping_address'       => $bill_address,
+			'billing_state_id'       => $bill_state_id,
+			'billing_state_name'     => !empty($bill_state_id) ? (string)$this->common_model->get_state_name($bill_state_id) : '',
+			'billing_city_id'        => $bill_city_id,
+			'billing_city_name'      => !empty($bill_city_id) ? (string)$this->common_model->get_city_name($bill_city_id) : '',
+			'billing_pincode'        => $bill_pincode,
+			'billing_gst'            => $bill_gst_name,
+			'billing_gst_no'         => $bill_gst_no,
+			'billing_address'        => $bill_address,
 			'added_by_id'            => $session_user_id,
 			'added_by_name'          => $session_user_name,
 			'added_date'             => date("Y-m-d H:i:s"),
@@ -18466,12 +18681,12 @@ class Inventory_model extends CI_Model
 			'delivery_date'              => $this->input->post('date') ?: date('Y-m-d'),
 			'company_id'                 => $session_company_id, // Company A
 			'company_name'               => $buyer_company_name,
-			'supplier_id'                => $seller_company_id, // Company B
-			'supplier_name'              => $seller_company_name,
+			'supplier_id'                => $po_supplier_id, // Company supplier of A inside B
+			'supplier_name'              => $po_supplier_name,
 			'warehouse_id'               => $my_warehouse_id,
 			'warehouse_name'             => $my_warehouse_name,
-			'billing_address'            => $company_a['address'] ?? '',
-			'delivery_address'           => $company_a['address'] ?? '',
+			'billing_address'            => $bill_address,
+			'delivery_address'           => $bill_address,
 			'mode_of_payment'            => NULL,
 			'dispatch'                   => NULL,
 			'destination'                => NULL,
@@ -18531,7 +18746,7 @@ class Inventory_model extends CI_Model
 
 				$data_po_prod = array(
 					'parent_id'           => $po_id,
-					'supplier_id'         => $seller_company_id, // Company B
+					'supplier_id'         => $po_supplier_id,
 					'is_replace'          => 0,
 					'product_type'        => !empty($raw_prod['type']) ? $raw_prod['type'] : 'ready',
 					'product_id'          => $product_id,
@@ -18575,7 +18790,7 @@ class Inventory_model extends CI_Model
 
 				// Insert into inventory (Company A stock in my_warehouse_id)
 				$inv_a = array(
-					'supplier_id'      => $seller_company_id, // Company B
+					'supplier_id'      => $po_supplier_id,
 					'company_id'       => $session_company_id, // Company A
 					'warehouse_id'     => $my_warehouse_id,
 					'warehouse_name'   => $my_warehouse_name,
@@ -18612,7 +18827,7 @@ class Inventory_model extends CI_Model
 
 				// Insert into inventory history (in to Company A)
 				$inv_his_a = array(
-					'supplier_id'      => $seller_company_id,
+					'supplier_id'      => $po_supplier_id,
 					'company_id'       => $session_company_id,
 					'parent_id'        => $new_inventory_id,
 					'warehouse_id'     => $my_warehouse_id,

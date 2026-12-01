@@ -12,11 +12,44 @@
               <h5 class="mb-2">Personal Info</h5>
             </div>
             
+            <?php
+              $is_company_supplier = (int) ($data['is_company_supplier'] ?? 0);
+              $linked_supplier_company_id = (int) ($data['company_supplier_id'] ?? 0);
+              $linked_supplier_company_name = $data['company_supplier_name'] ?? '';
+            ?>
             <div class="col-12 col-sm-4 mb-1">
                 <div class="form-group">
                     <label>Supplier Name <span class="required">*</span></label>
                     <input type="text" class="form-control" placeholder="Enter Supplier Name" name="name" value="<?php echo $data['name']; ?>" required="">
                 </div>
+            </div>
+            <div class="col-12 col-sm-4 mb-1">
+              <div class="form-group" style="margin-top: 30px;">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" name="is_company_supplier" id="is_company_supplier" value="1"
+                    <?php echo $is_company_supplier === 1 ? 'checked disabled' : ''; ?>>
+                  <?php if ($is_company_supplier === 1) { ?>
+                    <input type="hidden" name="is_company_supplier" value="1">
+                  <?php } ?>
+                  <label class="form-check-label" for="is_company_supplier">Company Supplier</label>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-4 mb-1" id="company_supplier_wrap" style="<?php echo $is_company_supplier === 1 ? '' : 'display:none;'; ?>">
+              <div class="form-group">
+                <label>Select Company <span class="required">*</span></label>
+                <?php if ($is_company_supplier === 1) { ?>
+                  <input type="hidden" name="company_supplier_id" value="<?php echo $linked_supplier_company_id; ?>">
+                  <input type="text" class="form-control" value="<?php echo htmlspecialchars($linked_supplier_company_name); ?>" readonly>
+                <?php } else { ?>
+                  <select class="form-select select2" name="company_supplier_id" id="company_supplier_id">
+                    <option value="">Select Company</option>
+                    <?php foreach(($link_companies ?? []) as $link_company){ ?>
+                      <option value="<?php echo $link_company['id']; ?>"><?php echo $link_company['name']; ?></option>
+                    <?php } ?>
+                  </select>
+                <?php } ?>
+              </div>
             </div>
             <div class="col-12 col-sm-4 mb-1">
                 <div class="form-group">
@@ -241,7 +274,25 @@ function get_city_(state_id) {
      return true;
    }
 
+  function toggleCompanySupplier() {
+    var locked = $('#is_company_supplier').is(':disabled');
+    if (locked) {
+      return;
+    }
+    var enabled = $('#is_company_supplier').is(':checked');
+    if (enabled) {
+      $('#company_supplier_wrap').show();
+      $('#company_supplier_id').prop('required', true);
+    } else {
+      $('#company_supplier_wrap').hide();
+      $('#company_supplier_id').prop('required', false).val('').trigger('change');
+    }
+  }
+
     $(document).ready(function () {
+      $('#is_company_supplier').on('change', toggleCompanySupplier);
+      toggleCompanySupplier();
+
       $(document).on('focus', '.state_id + .select2 .select2-selection', function () {
          $('.state_id').select2('open');
       });

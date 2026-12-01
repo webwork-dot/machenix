@@ -833,6 +833,325 @@ class Common_model extends CI_Model{
            return '';
         }
     }
+
+    /**
+     * All companies for company-customer / company-supplier dropdowns.
+     * Always excludes session company; optionally excludes already-linked IDs.
+     */
+    public function getLinkCompanies($exclude_ids = [])
+    {
+        $session_company_id = (int) $this->session->userdata('company_id');
+        $exclude = array_unique(array_filter(array_map('intval', (array) $exclude_ids)));
+        if ($session_company_id > 0) {
+            $exclude[] = $session_company_id;
+        }
+        $exclude = array_unique($exclude);
+
+        $sql = "SELECT id, name FROM company WHERE is_deleted = '0'";
+        if (!empty($exclude)) {
+            $sql .= " AND id NOT IN (" . implode(',', $exclude) . ")";
+        }
+        $sql .= " ORDER BY name ASC";
+
+        return $this->db->query($sql)->result_array();
+    }
+
+    public function getUsedCompanyCustomerIds($session_company_id, $exclude_customer_id = 0)
+    {
+        $session_company_id = (int) $session_company_id;
+        $exclude_customer_id = (int) $exclude_customer_id;
+        if ($session_company_id <= 0) {
+            return [];
+        }
+
+        $exclude_sql = $exclude_customer_id > 0 ? " AND id != " . $exclude_customer_id : "";
+        $query = $this->db->query(
+            "SELECT customer_company_id FROM customer
+             WHERE is_deleted = '0' AND is_company_customer = 1
+             AND customer_company_id IS NOT NULL
+             AND FIND_IN_SET('" . $session_company_id . "', company_id)
+             $exclude_sql"
+        );
+
+        $ids = [];
+        foreach ($query->result_array() as $row) {
+            $ids[] = (int) $row['customer_company_id'];
+        }
+        return array_values(array_unique(array_filter($ids)));
+    }
+
+    public function getUsedCompanySupplierIds($session_company_id, $exclude_supplier_id = 0)
+    {
+        $session_company_id = (int) $session_company_id;
+        $exclude_supplier_id = (int) $exclude_supplier_id;
+        if ($session_company_id <= 0) {
+            return [];
+        }
+
+        $exclude_sql = $exclude_supplier_id > 0 ? " AND id != " . $exclude_supplier_id : "";
+        $query = $this->db->query(
+            "SELECT company_supplier_id FROM supplier
+             WHERE is_deleted = '0' AND type = 'local' AND is_company_supplier = 1
+             AND company_supplier_id IS NOT NULL
+             AND company_id = '" . $session_company_id . "'
+             $exclude_sql"
+        );
+
+        $ids = [];
+        foreach ($query->result_array() as $row) {
+            $ids[] = (int) $row['company_supplier_id'];
+        }
+        return array_values(array_unique(array_filter($ids)));
+    }
+
+    public function companyCustomerLinkExists($session_company_id, $target_company_id, $exclude_customer_id = 0)
+    {
+        $session_company_id = (int) $session_company_id;
+        $target_company_id = (int) $target_company_id;
+        $exclude_customer_id = (int) $exclude_customer_id;
+        if ($session_company_id <= 0 || $target_company_id <= 0) {
+            return false;
+        }
+
+        $this->db->from('customer');
+        $this->db->where('is_deleted', 0);
+        $this->db->where('is_company_customer', 1);
+        $this->db->where('customer_company_id', $target_company_id);
+        $this->db->where("FIND_IN_SET(" . $session_company_id . ", company_id) > 0", null, false);
+        if ($exclude_customer_id > 0) {
+            $this->db->where('id !=', $exclude_customer_id);
+        }
+        return $this->db->count_all_results() > 0;
+    }
+
+    /**
+     * Company customers owned by the session (or given) company.
+     */
+    public function getSessionCompanyCustomers($owner_company_id = null)
+    {
+        $owner_company_id = (int) ($owner_company_id !== null ? $owner_company_id : $this->session->userdata('company_id'));
+        if ($owner_company_id <= 0) {
+            return [];
+        }
+
+        $query = $this->db->query(
+            "SELECT id, company_name, customer_company_id, customer_company_name,
+                    address, address_2, pincode, gst_name, gst_no,
+                    state_id, state_name, city_id, city_name,
+                    owner_name, owner_email, owner_mobile
+             FROM customer
+             WHERE is_deleted = '0' AND type = 'customer' AND is_company_customer = 1
+             AND customer_company_id IS NOT NULL AND customer_company_id != 0
+             AND FIND_IN_SET(" . $owner_company_id . ", company_id) > 0
+             ORDER BY company_name ASC"
+        );
+
+        return $query->result_array();
+    }
+
+    /**
+     * Company customer owned by $owner_company_id representing linked company $linked_company_id.
+     */
+    public function getCompanyCustomerByLink($owner_company_id, $linked_company_id)
+    {
+        $owner_company_id = (int) $owner_company_id;
+        $linked_company_id = (int) $linked_company_id;
+        if ($owner_company_id <= 0 || $linked_company_id <= 0) {
+            return null;
+        }
+
+        $query = $this->db->query(
+            "SELECT *
+             FROM customer
+             WHERE is_deleted = '0' AND type = 'customer' AND is_company_customer = 1
+             AND customer_company_id = " . $linked_company_id . "
+             AND FIND_IN_SET(" . $owner_company_id . ", company_id) > 0
+             LIMIT 1"
+        );
+
+        $row = $query->row_array();
+        return !empty($row) ? $row : null;
+    }
+
+    /**
+     * Local company-supplier owned by $owner_company_id representing linked company $linked_company_id.
+     */
+    public function getCompanySupplierByLink($owner_company_id, $linked_company_id)
+    {
+        $owner_company_id = (int) $owner_company_id;
+        $linked_company_id = (int) $linked_company_id;
+        if ($owner_company_id <= 0 || $linked_company_id <= 0) {
+            return null;
+        }
+
+        $query = $this->db->query(
+            "SELECT *
+             FROM supplier
+             WHERE is_deleted = '0' AND type = 'local' AND is_company_supplier = 1
+             AND company_id = " . $owner_company_id . "
+             AND company_supplier_id = " . $linked_company_id . "
+             LIMIT 1"
+        );
+
+        $row = $query->row_array();
+        return !empty($row) ? $row : null;
+    }
+
+    public function companySupplierLinkExists($session_company_id, $target_company_id, $exclude_supplier_id = 0)
+    {
+        $session_company_id = (int) $session_company_id;
+        $target_company_id = (int) $target_company_id;
+        $exclude_supplier_id = (int) $exclude_supplier_id;
+        if ($session_company_id <= 0 || $target_company_id <= 0) {
+            return false;
+        }
+
+        $this->db->from('supplier');
+        $this->db->where('is_deleted', 0);
+        $this->db->where('type', 'local');
+        $this->db->where('is_company_supplier', 1);
+        $this->db->where('company_id', $session_company_id);
+        $this->db->where('company_supplier_id', $target_company_id);
+        if ($exclude_supplier_id > 0) {
+            $this->db->where('id !=', $exclude_supplier_id);
+        }
+        return $this->db->count_all_results() > 0;
+    }
+
+    /**
+     * Merge non-empty optional fields into reciprocal insert payload.
+     */
+    private function mergeNonEmptyFields(array &$data, array $extras, array $allowed_keys)
+    {
+        foreach ($allowed_keys as $key) {
+            if (!array_key_exists($key, $extras)) {
+                continue;
+            }
+            $value = $extras[$key];
+            if ($value === null) {
+                continue;
+            }
+            if (is_string($value) && trim($value) === '') {
+                continue;
+            }
+            if ($value === 0 || $value === '0') {
+                // Allow zero IDs to be skipped; numeric zero for ids is empty
+                if (in_array($key, ['state_id', 'city_id', 'country_id'], true)) {
+                    continue;
+                }
+            }
+            $data[$key] = $value;
+        }
+    }
+
+    /**
+     * Ensure target company B has a local supplier representing session company A.
+     * $extras may include address/phone/gst/location copied from the customer form.
+     */
+    public function ensureReciprocalLocalSupplier($session_company_id, $target_company_id, $extras = [])
+    {
+        $session_company_id = (int) $session_company_id;
+        $target_company_id = (int) $target_company_id;
+        if ($session_company_id <= 0 || $target_company_id <= 0) {
+            return false;
+        }
+
+        if ($this->companySupplierLinkExists($target_company_id, $session_company_id)) {
+            return true;
+        }
+
+        $session_company = $this->db->select('id, name')
+            ->where('id', $session_company_id)
+            ->where('is_deleted', 0)
+            ->get('company')
+            ->row_array();
+        if (empty($session_company)) {
+            return false;
+        }
+
+        $user_id   = (int) $this->session->userdata('super_user_id');
+        $user_name = (string) $this->session->userdata('super_name');
+
+        $data = [
+            'company_id'            => $target_company_id,
+            'is_company_supplier'   => 1,
+            'company_supplier_id'   => $session_company_id,
+            'company_supplier_name' => $session_company['name'],
+            'type'                  => 'local',
+            'name'                  => $session_company['name'],
+            'outstanding_rmb'       => 0.00,
+            'outstanding_inr'       => 0.00,
+            'outstanding_usd'       => 0.00,
+            'added_by_id'           => $user_id,
+            'added_by_name'         => $user_name,
+            'added_date'            => date('Y-m-d H:i:s'),
+            'is_deleted'            => 0,
+        ];
+
+        $this->mergeNonEmptyFields($data, (array) $extras, [
+            'address', 'address_2', 'address_3', 'pincode',
+            'contact_name', 'contact_no', 'c_code', 'email', 'tel_no', 't_code',
+            'gst_name', 'gst_no',
+            'country_id', 'country_name', 'state_id', 'state_name', 'city_id', 'city_name', 'state_code',
+        ]);
+
+        return (bool) $this->db->insert('supplier', $data);
+    }
+
+    /**
+     * Ensure target company B has a company-customer representing session company A.
+     * $extras may include address/phone/gst/location copied from the supplier form.
+     */
+    public function ensureReciprocalCompanyCustomer($session_company_id, $target_company_id, $extras = [])
+    {
+        $session_company_id = (int) $session_company_id;
+        $target_company_id = (int) $target_company_id;
+        if ($session_company_id <= 0 || $target_company_id <= 0) {
+            return false;
+        }
+
+        if ($this->companyCustomerLinkExists($target_company_id, $session_company_id)) {
+            return true;
+        }
+
+        $session_company = $this->db->select('id, name')
+            ->where('id', $session_company_id)
+            ->where('is_deleted', 0)
+            ->get('company')
+            ->row_array();
+        if (empty($session_company)) {
+            return false;
+        }
+
+        $user_id   = (int) $this->session->userdata('super_user_id');
+        $user_name = (string) $this->session->userdata('super_name');
+
+        $data = [
+            'company_id'            => (string) $target_company_id,
+            'type'                  => 'customer',
+            'company_name'          => $session_company['name'],
+            'is_company_customer'   => 1,
+            'customer_company_id'   => $session_company_id,
+            'customer_company_name' => $session_company['name'],
+            'is_distributor'        => 0,
+            'outstanding'           => 0.00,
+            'outstanding_limit'     => 0.00,
+            'added_by_id'           => $user_id,
+            'added_by_user_id'      => $user_id,
+            'added_by_name'         => $user_name,
+            'added_date'            => date('Y-m-d H:i:s'),
+            'is_deleted'            => 0,
+        ];
+
+        $this->mergeNonEmptyFields($data, (array) $extras, [
+            'address', 'address_2', 'pincode',
+            'owner_name', 'owner_email', 'owner_mobile', 'owner_whatsapp',
+            'gst_name', 'gst_no',
+            'state_id', 'state_name', 'city_id', 'city_name',
+        ]);
+
+        return (bool) $this->db->insert('customer', $data);
+    }
     
     public function getSessionCustomers() {
         $user_id = $this->session->userdata('super_user_id');

@@ -246,11 +246,11 @@
           </div>
 
           <div class="col-12 col-sm-3 mb-1">
-            <label class="form-label" for="customer_id">Company <span class="required">*</span></label>
+            <label class="form-label" for="customer_id">Company Customer <span class="required">*</span></label>
             <select class="form-select select2" name="customer_id" id="customer_id" required>
-              <option value="">Select Company</option>
+              <option value="">Select Company Customer</option>
               <?php foreach($company_list as $item){?>
-              	<option value="<?php echo $item['id'];?>"><?php echo $item['name'];?></option>
+              	<option value="<?php echo $item['id'];?>"><?php echo $item['company_name'];?></option>
               <?php }?>
             </select>
           </div>
@@ -689,7 +689,7 @@ function appendRequirement() {
   if (customer_id == '') {
     Swal.fire({
       title: "Error!",
-      text: "Please Select Company !!",
+      text: "Please Select Company Customer !!",
       icon: "error",
       customClass: {
         confirmButton: "btn btn-primary"
@@ -1079,12 +1079,12 @@ $(document).ready(function ($) {
   });
 
   $('#customer_id').on('change', function() {
-    var company_id = $(this).val();
-    if(company_id) {
+    var customer_id = $(this).val();
+    if(customer_id) {
       $.ajax({
         type: "POST",
         url: "<?php echo base_url();?>inventory/get_company_details_ajax",
-        data: { company_id: company_id },
+        data: { customer_id: customer_id },
         dataType: "json",
         success: function(res) {
           if(res.status === 200) {
