@@ -6737,6 +6737,15 @@ class Inventory_model extends CI_Model
 			$keyword_filter .= " AND (delivery_status NOT IN ('" . implode("','", $delivery_status) . "'))";
 		}
 
+		if (isset($_REQUEST['is_locked']) && $_REQUEST['is_locked'] !== '') {
+			$is_locked_val = $_REQUEST['is_locked'];
+			if ($is_locked_val === '1') {
+				$keyword_filter .= " AND COALESCE(is_locked, 0) = 1";
+			} elseif ($is_locked_val === '0') {
+				$keyword_filter .= " AND COALESCE(is_locked, 0) = 0";
+			}
+		}
+
 		
 		// echo $keyword_filter; exit();
 		if (isset($_REQUEST['date_range']) && $_REQUEST['date_range'] != "") {

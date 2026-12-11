@@ -115,6 +115,8 @@ $(document).ready(function($) {
         data.expected_date_range = $('#filter_expected_date_range').val() || '';
         data.search.value = $('#filter_keywords').val() || '';
         data.status = $('#filter_status').val() || '';
+        var lockVal = $('#filter_is_locked').val();
+        data.is_locked = (lockVal !== undefined && lockVal !== null) ? lockVal : '';
         data.datatype = <?php echo is_access('902') ? '1' : '0'; ?>;
       },
       "beforeSend": function() {

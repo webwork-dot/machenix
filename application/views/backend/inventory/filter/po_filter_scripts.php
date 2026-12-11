@@ -41,7 +41,7 @@
         }
     });
 
-    $(document).on('change', '#filter_type, #filter_status', function() {
+    $(document).on('change', '#filter_type, #filter_status, #filter_is_locked', function() {
         if (typeof dataTable !== 'undefined') {
             dataTable.draw();
         }
@@ -56,6 +56,10 @@
         if ($('#filter_status').length) {
             var defaultStatus = $('#filter_status').data('default') || '';
             $('#filter_status').val(defaultStatus);
+        }
+        if ($('#filter_is_locked').length) {
+            var defaultLocked = $('#filter_is_locked').data('default') || '';
+            $('#filter_is_locked').val(defaultLocked);
         }
         if (typeof dataTable !== 'undefined') {
             dataTable.draw();

@@ -164,15 +164,15 @@ $input_method_val = $po_exp['input_method'] ?? ($type ?? '');
             <div class="d-flex align-items-center justify-content-between flex-wrap mb-1" style="gap:8px;">
               <label class="mb-0"><b>Expenses</b> <span class="required">*</span></label>
               <div class="d-flex align-items-center flex-wrap" style="gap:8px;">
-                <select class="form-control form-control-sm" name="conv_type" id="conv_type" style="width:120px;">
+                <select class="form-control form-control-sm conv-usd-rmb-field" name="conv_type" id="conv_type" style="width:120px;">
                   <option value="usd" <?php echo ($conv_type === 'usd') ? 'selected' : ''; ?>>USD to RMB</option>
                   <option value="rmb" <?php echo ($conv_type === 'rmb') ? 'selected' : ''; ?>>RMB to USD</option>
                 </select>
-                <label class="mb-0 small" id="con_rate_label"><?php echo ($conv_type === 'rmb') ? 'USD Rate' : 'RMB Rate'; ?></label>
-                <input type="number" step="any" min="0" class="form-control form-control-sm text-right" name="con_rate" id="con_rate" placeholder="0" style="width:90px;"
+                <label class="mb-0 small conv-usd-rmb-field" id="con_rate_label"><?php echo ($conv_type === 'rmb') ? 'USD Rate' : 'RMB Rate'; ?></label>
+                <input type="number" step="any" min="0" class="form-control form-control-sm text-right conv-usd-rmb-field" name="con_rate" id="con_rate" placeholder="0" style="width:90px;"
                        value="<?php echo $con_rate > 0 ? $fmt($con_rate, 5) : ''; ?>">
-                <label class="mb-0 small">INR Rate</label>
-                <input type="number" step="any" min="0" class="form-control form-control-sm text-right" name="con_inr" id="con_inr" placeholder="0" style="width:90px;"
+                <label class="mb-0 small conv-inr-field">INR Rate</label>
+                <input type="number" step="any" min="0" class="form-control form-control-sm text-right conv-inr-field" name="con_inr" id="con_inr" placeholder="0" style="width:90px;"
                        value="<?php echo $con_inr > 0 ? $fmt($con_inr, 5) : ''; ?>">
                 <button type="button" class="btn btn-primary btn-sm" id="applyConversionBtn">Apply</button>
                 <button type="button" class="btn btn-sm btn-outline-primary" id="addExpenseRow">+ Add Expense</button>
@@ -584,6 +584,29 @@ $(function () {
     return { usd: allowed('data-is-usd'), rmb: allowed('data-is-rmb'), inr: allowed('data-is-inr') };
   }
 
+  function toggleConversionFields(cur) {
+    const showUsdRmb = !!(cur.usd && cur.rmb);
+    const showInr = !!(cur.inr && (cur.usd || cur.rmb));
+
+    $('.conv-usd-rmb-field').toggle(showUsdRmb);
+    if (!showUsdRmb) {
+      $('#con_rate').val('');
+      if (cur.usd && !cur.rmb) {
+        $('#conv_type').val('usd');
+      } else if (!cur.usd && cur.rmb) {
+        $('#conv_type').val('rmb');
+      }
+    }
+    updateConRateLabel();
+
+    $('.conv-inr-field').toggle(showInr);
+    if (!showInr) {
+      $('#con_inr').val('');
+    }
+
+    $('#applyConversionBtn').toggle(showUsdRmb || showInr);
+  }
+
   // Hidden currency columns are submitted as 0; visible ones are required
   function toggleCurrencyColumns() {
     const cur = getVendorCurrencies();
@@ -604,6 +627,7 @@ $(function () {
     $tbody.find('.total_amt').prop('required', cur.inr);
     setAllowed($tbody.find('.amount, .total_amt'), cur.inr);
 
+    toggleConversionFields(cur);
     toggleGstFields();
     updateTotals();
   }

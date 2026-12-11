@@ -47,7 +47,20 @@
 								</div>
 								<?php } ?>
 
-								<div class="col-lg-3 col-md-3 col-sm-6 col-12">
+								<?php if (is_access('147')) { ?>
+								<div class="col-lg-2 col-md-3 col-sm-6 col-12">
+									<div class="form-group mb-0">
+										<label>Lock Status</label>
+										<select name="is_locked" id="filter_is_locked" class="form-control" data-default="">
+											<option value="">All</option>
+											<option value="1">Locked</option>
+											<option value="0">Unlocked</option>
+										</select>
+									</div>
+								</div>
+								<?php } ?>
+
+								<div class="col-lg-2 col-md-3 col-sm-6 col-12">
 									<div class="form-group mb-0">
 										<label>Keywords</label>
 										<input name="keywords" id="filter_keywords" class="form-control" placeholder="Keywords" type="text">
