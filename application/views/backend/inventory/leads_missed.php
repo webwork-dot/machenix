@@ -8,9 +8,9 @@
 <script src="<?= base_url();?>app-assets/vendors/js/tables/datatable/buttons.html5.min.js"></script>
 <script src="<?= base_url();?>app-assets/vendors/js/tables/datatable/buttons.print.min.js"></script>
 
-<?php include('nav/nav_leads.php'); ?>
-
 <div class="row" id="table-bordered">
+   <?php include('filter/leads_filter.php'); ?>
+   <?php include('nav/nav_leads.php'); ?>
    <div class="col-12">
       <div class="card" style="border-top-left-radius: 0px;">
         <div class="card-body">
@@ -48,8 +48,9 @@
 </div>
 
 <script type="text/javascript">
+    var dataTable;
     $(document).ready(function($) {
-    	$('#report-datatable').DataTable({ 
+    	dataTable = $('#report-datatable').DataTable({ 
     	"dom": '<"d-flex justify-content-between align-items-center mx-0 row"<"col-sm-12 col-md-6"l B><"col-sm-12 col-md-6"f>>t<"d-flex justify-content-between mx-0 row"<"col-sm-12 col-md-6"i><"col-sm-12 col-md-6"p>>',
             "ordering": false,
             "sDom": 'rt<"dtPagination"lp><"clear">',
@@ -73,6 +74,7 @@
                 "data": function(data){
                   data.type = "leads";
                   data.status = "missed";
+                  data.assigned_date_range = $('#filter_assigned_date_range').val() || '';
                 },
                 "beforeSend": function() {
                   $('.loader').show();

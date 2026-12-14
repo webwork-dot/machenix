@@ -3696,7 +3696,7 @@ class Inventory_model extends CI_Model
 				$image_src = !empty($item['product_image']) ? $item['product_image'] : (!empty($item['image']) ? $item['image'] : '');
 				if (!empty($image_src)) {
 					$image_url = base_url() . $image_src;
-					$image_html = '<a href="' . htmlspecialchars($image_url, ENT_QUOTES) . '" target="_blank" rel="noopener noreferrer"><img src="' . htmlspecialchars($image_url, ENT_QUOTES) . '" width="40" height="40" style="object-fit: cover; border-radius: 4px; cursor: pointer;"></a>';
+					$image_html = '<a href="' . htmlspecialchars($image_url, ENT_QUOTES) . '" target="_blank" rel="noopener noreferrer"><img src="' . htmlspecialchars($image_url, ENT_QUOTES) . '" width="75" height="75" style="object-fit: cover; border-radius: 4px; cursor: pointer;"></a>';
 				} else {
 					$image_html = '-';
 				}
@@ -9446,6 +9446,46 @@ class Inventory_model extends CI_Model
 		}
 	}
 
+	public function get_recent_priority_notes($limit = 5)
+	{
+		$company_id = $this->session->userdata('company_id');
+		$this->db->select('notes');
+		$this->db->from('purchase_order');
+		$this->db->where('is_deleted', '0');
+		$this->db->where('method', 'import');
+		$this->db->where("notes IS NOT NULL AND TRIM(notes) != ''", null, false);
+		if (!empty($company_id)) {
+			$this->db->where('company_id', $company_id);
+		}
+		$this->db->order_by('priority_date', 'DESC');
+		$this->db->order_by('id', 'DESC');
+		$this->db->limit(50);
+
+		$rows = $this->db->get()->result_array();
+		$unique_notes = [];
+		$seen = [];
+
+		foreach ($rows as $row) {
+			$raw_note = trim((string)($row['notes'] ?? ''));
+			if ($raw_note === '') {
+				continue;
+			}
+			$plain_text = trim(str_replace(["\xc2\xa0", '&nbsp;'], ' ', strip_tags(html_entity_decode($raw_note, ENT_QUOTES, 'UTF-8'))));
+			if ($plain_text === '') {
+				continue;
+			}
+			if (!isset($seen[$raw_note])) {
+				$seen[$raw_note] = true;
+				$unique_notes[] = $raw_note;
+				if (count($unique_notes) >= (int)$limit) {
+					break;
+				}
+			}
+		}
+
+		return $unique_notes;
+	}
+
 	public function update_purchase_order_priority_list() {
 		if ($this->session->userdata('inventory_login') != true) {
 				echo json_encode(['status' => 400, 'message' => 'Unauthorized']);
@@ -9519,7 +9559,8 @@ class Inventory_model extends CI_Model
 						if (empty($product_id)) continue;
 
 						$supplier_id = isset($supplier_ids[$row_key]) ? $supplier_ids[$row_key] : 0;
-						$product_type = isset($product_types[$row_key]) ? $product_types[$row_key] : '';
+						$raw_product_row = $this->db->where('id', $product_id)->get('raw_products')->row_array();
+						$product_type = !empty($raw_product_row['type']) ? $raw_product_row['type'] : (isset($product_types[$row_key]) ? $product_types[$row_key] : '');
 						$product_name = isset($product_names[$row_key]) ? $product_names[$row_key] : '';
 						$item_code = isset($item_codes[$row_key]) ? $item_codes[$row_key] : '';
 						$quantity = isset($quantities[$row_key]) ? intval($quantities[$row_key]) : 0;
@@ -9617,7 +9658,8 @@ class Inventory_model extends CI_Model
 				if (empty($product_id)) continue;
 
 				$supplier_id = isset($loading_supplier_ids[$row_key]) ? $loading_supplier_ids[$row_key] : 0;
-				$product_type = isset($loading_product_types[$row_key]) ? $loading_product_types[$row_key] : '';
+				$raw_product_row = $this->db->where('id', $product_id)->get('raw_products')->row_array();
+				$product_type = !empty($raw_product_row['type']) ? $raw_product_row['type'] : (isset($loading_product_types[$row_key]) ? $loading_product_types[$row_key] : '');
 				$product_name = isset($loading_product_names[$row_key]) ? $loading_product_names[$row_key] : '';
 				$item_code = isset($loading_item_codes[$row_key]) ? $loading_item_codes[$row_key] : '';
 				$quantity = isset($loading_quantities[$row_key]) ? intval($loading_quantities[$row_key]) : 0;
@@ -14212,7 +14254,7 @@ class Inventory_model extends CI_Model
 		$resultpost = array(
 			"status"  => 200,
 			"message" => get_phrase($type . '_updated_successfully'),
-			"url"     => base_url('inventory/customer'),
+			"url"     => $this->agent->referrer(),
 		);
 
 		return simple_json_output($resultpost);
@@ -14915,6 +14957,19 @@ class Inventory_model extends CI_Model
 				$keyword_filter .= " AND (status='' OR status IS NULL)";
 			}
 		endif;
+
+		if (isset($_REQUEST['assigned_date_range']) && $_REQUEST['assigned_date_range'] != "") {
+			$assigned_dates = explode(' - ', $_REQUEST['assigned_date_range']);
+			if (count($assigned_dates) === 2) {
+				$from = date('Y-m-d', strtotime(trim($assigned_dates[0])));
+				$to   = date('Y-m-d', strtotime(trim($assigned_dates[1])));
+				if ($from === $to) {
+					$keyword_filter .= " AND (DATE(status_date) = '" . $this->db->escape_str($from) . "')";
+				} else {
+					$keyword_filter .= " AND (DATE(status_date) BETWEEN '" . $this->db->escape_str($from) . "' AND '" . $this->db->escape_str($to) . "')";
+				}
+			}
+		}
 
 		$total_count = $this->db->query("SELECT id FROM customer WHERE (is_deleted='0') $keyword_filter ORDER BY id ASC")->num_rows();
 		$query = $this->db->query("SELECT id, company_name, gst_name, gst_no, city_name, state_name, pincode, added_by_id, added_by_name, added_by_user_id, is_distributor, is_company_customer, owner_name, owner_mobile, owner_whatsapp, owner_email, status, status_date, status_label, move_date, is_move, type,
@@ -19089,7 +19144,7 @@ class Inventory_model extends CI_Model
 		}
 
 		$company_id = $this->session->userdata('company_id');
-		if(isset($_REQUEST['datatype']) && $_REQUEST['datatype'] != 0) {
+		if(isset($_REQUEST['datatype']) && $_REQUEST['datatype'] != 0 && $this->session->userdata('super_user_id') != 4) {
 			$keyword_filter .= " AND (so.added_by_id = '". $this->session->userdata('super_user_id') ."')";
 		} else {
 			$keyword_filter .= " AND (so.company_id = '$company_id')";

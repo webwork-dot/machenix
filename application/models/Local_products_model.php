@@ -131,7 +131,7 @@ class Local_products_model extends CI_Model
                 $image_src = !empty($item['product_image']) ? $item['product_image'] : (!empty($item['image']) ? $item['image'] : '');
                 if (!empty($image_src)) {
                     $image_url = base_url() . $image_src;
-                    $image_html = '<a href="' . htmlspecialchars($image_url, ENT_QUOTES) . '" target="_blank" rel="noopener noreferrer"><img src="' . htmlspecialchars($image_url, ENT_QUOTES) . '" width="40" height="40" style="object-fit: cover; border-radius: 4px; cursor: pointer;"></a>';
+                    $image_html = '<a href="' . htmlspecialchars($image_url, ENT_QUOTES) . '" target="_blank" rel="noopener noreferrer"><img src="' . htmlspecialchars($image_url, ENT_QUOTES) . '" width="75" height="75" style="object-fit: cover; border-radius: 4px; cursor: pointer;"></a>';
                 } else {
                     $image_html = '-';
                 }

@@ -50,8 +50,8 @@
   }
 
   .priority-table {
-    min-width: 2300px !important;
-    width: 2300px !important;
+    min-width: 2140px !important;
+    width: 2140px !important;
     table-layout: fixed !important;
     margin-bottom: 0 !important;
   }
@@ -209,7 +209,6 @@
           <tr>
             <th style="width: 60px; min-width: 60px;">Sr</th>
             <th style="width: 400px; min-width: 400px;">Supplier Name</th>
-            <th style="width: 160px; min-width: 160px;">Type</th>
             <th style="width: 450px; min-width: 450px;">Product Name</th>
             <th style="width: 160px; min-width: 160px;">Model No</th>
             <th style="width: 110px; min-width: 110px;">Quantity</th>
@@ -248,13 +247,6 @@
                 value="<?php echo htmlspecialchars($product['supplier_name'] ?? ''); ?>" readonly>
               <input type="hidden" name="supplier_id[<?php echo $product['id']; ?>]"
                 value="<?php echo $product['supplier_id']; ?>">
-            </td>
-            <td>
-              <input type="text" class="form-control form-control-sm"
-                value="<?php echo ($product['product_type'] == 'ready') ? 'Ready Goods' : (($product['product_type'] == 'spare') ? 'Spare Parts' : ''); ?>"
-                readonly>
-              <input type="hidden" name="product_type[<?php echo $product['id']; ?>]"
-                value="<?php echo $product['product_type']; ?>">
             </td>
             <td>
               <input type="text" class="form-control form-control-sm"
@@ -323,7 +315,7 @@
         </tbody>
         <tfoot>
           <tr id="total_cbm_row" style="background-color: #f8f9fa; font-weight: bold;">
-            <td colspan="7" class="text-right">
+            <td colspan="6" class="text-right">
               <strong>Total CBM:</strong>
             </td>
             <td>
@@ -343,10 +335,16 @@
     </div>
 
     <!-- Remark Field -->
+    <?php $previous_notes = $this->inventory_model->get_recent_priority_notes(5); ?>
     <div class="row mt-2">
       <div class="col-md-12">
         <div class="form-group">
-          <label>Notes</label>
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <label class="mb-0">Notes</label>
+            <button type="button" class="btn btn-outline-primary btn-sm" onclick="openPreviousNotesPopup()">
+              <i class="fa fa-history"></i> Previous Notes
+            </button>
+          </div>
           <textarea class="form-control" name="notes" id="notes" rows="3"
             placeholder="Enter notes..."><?php echo htmlspecialchars($po_data['notes'] ?? ''); ?></textarea>
         </div>
@@ -362,7 +360,6 @@
             <tr>
               <th style="width: 60px; min-width: 60px;">Sr</th>
               <th style="width: 400px; min-width: 400px;">Supplier Name</th>
-              <th style="width: 160px; min-width: 160px;">Type</th>
               <th style="width: 450px; min-width: 450px;">Product Name</th>
               <th style="width: 160px; min-width: 160px;">Model No</th>
               <th style="width: 110px; min-width: 110px;">Quantity</th>
@@ -408,17 +405,6 @@
                     <?php echo $supplier->name; ?>
                   </option>
                   <?php endforeach; ?>
-                </select>
-              </td>
-              <td>
-                <select class="form-control form-control-sm loading-type-select"
-                  name="loading_product_type[<?php echo $loading_product['id']; ?>]"
-                  onchange="handleLoadingTypeChange(this, '<?php echo $loading_product['id']; ?>')" required>
-                  <option value="">Select Type</option>
-                  <option value="ready" <?php echo ($loading_product['product_type'] == 'ready') ? 'selected' : ''; ?>>
-                    Ready Goods</option>
-                  <option value="spare" <?php echo ($loading_product['product_type'] == 'spare') ? 'selected' : ''; ?>>
-                    Spare Parts</option>
                 </select>
               </td>
               <td>
@@ -555,27 +541,33 @@ spareProductsData[<?php echo $item->id; ?>] = {
 };
 <?php endforeach; ?>
 
-// Function to get filtered products by supplier_id and category
-function getFilteredProducts(type, supplierId) {
-  var productsData = type === 'ready' ? readyProductsData : spareProductsData;
+// Function to get filtered products by supplier_id (combining ready and spare products)
+function getFilteredProducts(supplierId) {
   var filteredOptions = '<option value="">Select Product</option>';
+  if (!supplierId) {
+    return filteredOptions;
+  }
 
-  for (var productId in productsData) {
-    var product = productsData[productId];
-    // Filter by supplier_id: show product if supplier_id matches OR supplier_id is null/empty (products without supplier)
-    var isSupplierMatch = false;
-    if (!supplierId || !product.supplier_id) {
-      isSupplierMatch = true;
-    } else {
-      var supplierList = product.supplier_id.toString().split(',');
-      if (supplierList.indexOf(supplierId.toString()) !== -1) {
+  var productGroups = [readyProductsData, spareProductsData];
+  for (var g = 0; g < productGroups.length; g++) {
+    var productsData = productGroups[g];
+    for (var productId in productsData) {
+      var product = productsData[productId];
+      // Filter by supplier_id: show product if supplier_id matches OR supplier_id is null/empty (products without supplier)
+      var isSupplierMatch = false;
+      if (!product.supplier_id) {
         isSupplierMatch = true;
+      } else {
+        var supplierList = product.supplier_id.toString().split(',');
+        if (supplierList.indexOf(supplierId.toString()) !== -1) {
+          isSupplierMatch = true;
+        }
       }
-    }
 
-    if (isSupplierMatch) {
-      filteredOptions += '<option value="' + product.id + '">' +
-        (product.category_name || '-') + ' - ' + product.name + '</option>';
+      if (isSupplierMatch) {
+        filteredOptions += '<option value="' + product.id + '">' +
+          (product.category_name || '-') + ' - ' + product.name + '</option>';
+      }
     }
   }
 
@@ -632,11 +624,10 @@ $(document).ready(function() {
 
         // Get current values from dropdowns (they should be pre-selected in HTML)
         var currentSupplierId = $row.find('select[name^="loading_supplier_id"]').val() || loadingSupplierId;
-        var currentProductType = $row.find('select[name^="loading_product_type"]').val() || loadingProductType;
 
-        if (currentSupplierId && currentProductType) {
+        if (currentSupplierId) {
           // Populate product dropdown with filtered products
-          loadingProductSelect.html(getFilteredProducts(currentProductType, currentSupplierId));
+          loadingProductSelect.html(getFilteredProducts(currentSupplierId));
 
           // Wait for options to be added to DOM, then select the product
           setTimeout(function() {
@@ -678,6 +669,71 @@ $(document).ready(function() {
   calculateGrandTotalCBM();
   if (typeof CKEDITOR !== 'undefined') {
     CKEDITOR.replace('notes');
+  }
+
+  var previousPriorityNotes = <?php echo json_encode($previous_notes ?? []); ?>;
+
+  window.openPreviousNotesPopup = function() {
+    if (!previousPriorityNotes || previousPriorityNotes.length === 0) {
+      Swal.fire({
+        title: 'Previous Notes',
+        text: 'No previous notes found.',
+        icon: 'info',
+        customClass: { confirmButton: 'btn btn-primary' },
+        buttonsStyling: false
+      });
+      return;
+    }
+
+    var listHtml = '<div style="max-height: 360px; overflow-y: auto; text-align: left;">';
+    previousPriorityNotes.forEach(function(noteHtml, idx) {
+      var tmpDiv = document.createElement('div');
+      tmpDiv.innerHTML = noteHtml;
+      var plainPreview = (tmpDiv.textContent || tmpDiv.innerText || '').trim();
+      var safePreview = $('<div>').text(plainPreview).html();
+      listHtml +=
+        '<div class="d-flex align-items-center justify-content-between border rounded p-2 mb-2" style="gap: 10px;">' +
+          '<div style="flex: 1; font-size: 13px; white-space: pre-wrap; word-break: break-word;">' + safePreview + '</div>' +
+          '<button type="button" class="btn btn-sm btn-primary select-prev-note-btn" data-index="' + idx + '">Select</button>' +
+        '</div>';
+    });
+    listHtml += '</div>';
+
+    var $parentModal = $('#large-modal');
+    var savedModalScroll = $parentModal.length ? $parentModal.scrollTop() : 0;
+    var savedWinScroll = $(window).scrollTop();
+
+    Swal.fire({
+      title: 'Previous Notes',
+      html: listHtml,
+      width: '650px',
+      heightAuto: false,
+      scrollbarPadding: false,
+      returnFocus: false,
+      showConfirmButton: false,
+      showCloseButton: true,
+      didOpen: function() {
+        if ($parentModal.length) {
+          $parentModal.scrollTop(savedModalScroll);
+        }
+        $(window).scrollTop(savedWinScroll);
+        $(Swal.getHtmlContainer()).on('click', '.select-prev-note-btn', function() {
+          var idx = parseInt($(this).data('index'), 10);
+          var selectedNote = previousPriorityNotes[idx] || '';
+          if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances.notes) {
+            CKEDITOR.instances.notes.setData(selectedNote);
+          }
+          $('#notes').val(selectedNote);
+          Swal.close();
+        });
+      },
+      didClose: function() {
+        if ($parentModal.length) {
+          $parentModal.scrollTop(savedModalScroll);
+        }
+        $(window).scrollTop(savedWinScroll);
+      }
+    });
   }
   
   // Prevent form submission on Enter key press (except in textareas)
@@ -835,14 +891,6 @@ function addToLoadingProducts(loadingRowId, originalRowId, supplierId, supplierN
                 </select>
             </td>
             <td>
-                <select class="form-control form-control-sm loading-type-select" name="loading_product_type[${loadingRowId}]" 
-                    onchange="handleLoadingTypeChange(this, '${loadingRowId}')" required>
-                    <option value="">Select Type</option>
-                    <option value="ready" ${productType == 'ready' ? 'selected' : ''}>Ready Goods</option>
-                    <option value="spare" ${productType == 'spare' ? 'selected' : ''}>Spare Parts</option>
-                </select>
-            </td>
-            <td>
                 <select class="form-control form-control-sm loading-product-select select2" name="loading_product_id[${loadingRowId}]" 
                     id="loading_product_select_${loadingRowId}" onchange="handleLoadingProductChange(this, '${loadingRowId}')" required>
                     <option value="">Select Product</option>
@@ -910,15 +958,9 @@ function addToLoadingProducts(loadingRowId, originalRowId, supplierId, supplierN
       supplierSelect.val(supplierId).trigger('change');
     }
 
-    // Set product type dropdown value
-    var typeSelect = $('#loading_row_' + loadingRowId).find('.loading-type-select');
-    if (productType) {
-      typeSelect.val(productType);
-    }
-
-    // Populate product dropdown based on type and supplier, and set value
+    // Populate product dropdown based on supplier, and set value
     var productSelect = $('#loading_product_select_' + loadingRowId);
-    productSelect.html(getFilteredProducts(productType, supplierId));
+    productSelect.html(getFilteredProducts(supplierId));
 
     // Set product value after a small delay to ensure options are loaded
     setTimeout(function() {
@@ -1010,9 +1052,8 @@ function findPriorityRowByKeys(productId, supplierId, productType) {
 
     var rPid = $r.find('input[name^="product_id"]').val() || $r.find('select[name^="product_id"]').val();
     var rSid = $r.find('input[name^="supplier_id"]').val() || $r.find('select[name^="supplier_id"]').val();
-    var rTyp = $r.find('input[name^="product_type"]').val() || $r.find('select[name^="product_type"]').val();
 
-    if (String(rPid) === String(productId) && String(rSid) === String(supplierId) && String(rTyp) === String(productType)) {
+    if (String(rPid) === String(productId) && String(rSid) === String(supplierId)) {
       found = $r;
       return false; // break
     }
@@ -1103,11 +1144,6 @@ function addPriorityRowFromLoading(data, qtyToMove) {
       <td>
         <input type="text" class="form-control form-control-sm" value="${esc(data.supplierName)}" readonly>
         <input type="hidden" name="supplier_id[${rowId}]" value="${esc(data.supplierId)}">
-      </td>
-
-      <td>
-        <input type="text" class="form-control form-control-sm" value="${esc(data.typeLabel)}" readonly>
-        <input type="hidden" name="product_type[${rowId}]" value="${esc(data.productType)}">
       </td>
 
       <td>
@@ -1451,14 +1487,6 @@ function addNewRow() {
                 </select>
             </td>
             <td>
-                <select class="form-control form-control-sm type-select select2 type-${newRowId}" name="product_type[${newRowId}]" 
-                    onchange="handleTypeChange(this, '${newRowId}')" required>
-                    <option value="">Select Type</option>
-                    <option value="ready">Ready Goods</option>
-                    <option value="spare">Spare Parts</option>
-                </select>
-            </td>
-            <td>
                 <select class="form-control form-control-sm product-select select2 product-${newRowId}" name="product_id[${newRowId}]" 
                     id="product_select_${newRowId}" onchange="handleProductChange(this, '${newRowId}')" required>
                     <option value="">Select Product</option>
@@ -1518,9 +1546,6 @@ function addNewRow() {
   $(document).on('focus', '.supplier-' + newRowId + ' + .select2 .select2-selection', function () {
       $('.supplier-' + newRowId).select2('open');
   });
-  $(document).on('focus', '.type-' + newRowId + ' + .select2 .select2-selection', function () {
-      $('.type-' + newRowId).select2('open');
-  });
   $(document).on('focus', '.product-' + newRowId + ' + .select2 .select2-selection', function () {
       $('.product-' + newRowId).select2('open');
   });
@@ -1529,39 +1554,12 @@ function addNewRow() {
   $('#priority_tbody').closest('.table-responsive').animate({ scrollTop: $('#priority_tbody').closest('.table-responsive')[0].scrollHeight }, "fast");
 }
 
-// Handle type change - populate product dropdown filtered by supplier
-function handleTypeChange(selectElement, rowId) {
-  var type = $(selectElement).val();
-  var productSelect = $('#product_select_' + rowId);
-
-  // Get supplier_id from the row
-  var supplierId = $('#row_' + rowId).find('select[name^="supplier_id"]').val() ||
-    $('#row_' + rowId).find('input[name^="supplier_id"]').val();
-
-  // Clear product select and populate with filtered products
-  productSelect.html(getFilteredProducts(type, supplierId));
-
-  // Clear all fields
-  $('#item_code_' + rowId).val('');
-  $('#cbm_' + rowId).val(0);
-  $('#total_cbm_' + rowId).val(0);
-  $('#pending_po_qty_' + rowId).val(0);
-  $('#loading_list_qty_' + rowId).val(0);
-  $('#in_stock_qty_' + rowId).val(0);
-  $('#company_stock_' + rowId).val(0);
-}
-
 // Handle supplier change - filter products by supplier
 function handleSupplierChange(selectElement, rowId) {
   var supplierId = $(selectElement).val();
-  var typeSelect = $('#row_' + rowId).find('select[name^="product_type"]');
   var productSelect = $('#product_select_' + rowId);
 
-  // If type is already selected, update product dropdown
-  if (typeSelect.length && typeSelect.val()) {
-    var type = typeSelect.val();
-    productSelect.html(getFilteredProducts(type, supplierId));
-  }
+  productSelect.html(getFilteredProducts(supplierId));
 
   // Clear product selection and fields if supplier changes
   productSelect.val('').trigger('change');
@@ -1720,13 +1718,11 @@ function handleProductChange(selectElement, rowId) {
       return false; // Exit function
     }
 
-    // Check if product exists in Loading Products - block if supplier/product type don't match
+    // Check if product exists in Loading Products - block if supplier doesn't match
     var supplierId = $('#row_' + rowId).find('input[name^="supplier_id"]').val() || $('#row_' + rowId).find(
       'select[name^="supplier_id"]').val();
-    var productType = $('#row_' + rowId).find('input[name^="product_type"]').val() || $('#row_' + rowId).find(
-      'select[name^="product_type"]').val();
 
-    // Check if product exists in Loading Products with different supplier/type
+    // Check if product exists in Loading Products with different supplier
     var loadingProductRow = $('#loading_products_tbody tr').filter(function() {
       var $row = $(this);
       var rowProductId = $row.find('input[name^="loading_product_id"]').val() ||
@@ -1737,14 +1733,12 @@ function handleProductChange(selectElement, rowId) {
     if (loadingProductRow.length > 0) {
       var loadingSupplierId = loadingProductRow.find('input[name^="loading_supplier_id"]').val() || loadingProductRow
         .find('select[name^="loading_supplier_id"]').val();
-      var loadingProductType = loadingProductRow.find('input[name^="loading_product_type"]').val() || loadingProductRow
-        .find('select[name^="loading_product_type"]').val();
 
-      // Block if supplier or product type don't match
-      if (loadingSupplierId != supplierId || loadingProductType != productType) {
+      // Block if supplier doesn't match
+      if (loadingSupplierId != supplierId) {
         Swal.fire({
           title: "Error!",
-          text: "This product exists in Loading Products with a different supplier or product type. Please select the same supplier and product type to add it to Priority List.",
+          text: "This product exists in Loading Products with a different supplier. Please select the same supplier to add it to Priority List.",
           icon: "error",
           customClass: {
             confirmButton: "btn btn-primary"
@@ -1931,14 +1925,6 @@ function addLoadingProductRow() {
                 </select>
             </td>
             <td>
-                <select class="form-control form-control-sm loading-type-select select2 l-type-${loadingRowId}" name="loading_product_type[${loadingRowId}]" 
-                    onchange="handleLoadingTypeChange(this, '${loadingRowId}')" required>
-                    <option value="">Select Type</option>
-                    <option value="ready">Ready Goods</option>
-                    <option value="spare">Spare Parts</option>
-                </select>
-            </td>
-            <td>
                 <select class="form-control form-control-sm loading-product-select select2 l-product-${loadingRowId}" name="loading_product_id[${loadingRowId}]" 
                     id="loading_product_select_${loadingRowId}" onchange="handleLoadingProductChange(this, '${loadingRowId}')" required>
                     <option value="">Select Product</option>
@@ -1998,9 +1984,6 @@ function addLoadingProductRow() {
   $(document).on('focus', '.l-supplier-' + loadingRowId + ' + .select2 .select2-selection', function () {
       $('.l-supplier-' + loadingRowId).select2('open');
   });
-  $(document).on('focus', '.l-type-' + loadingRowId + ' + .select2 .select2-selection', function () {
-      $('.l-type-' + loadingRowId).select2('open');
-  });
   $(document).on('focus', '.l-product-' + loadingRowId + ' + .select2 .select2-selection', function () {
       $('.l-product-' + loadingRowId).select2('open');
   });
@@ -2009,39 +1992,12 @@ function addLoadingProductRow() {
   $('#loading_products_tbody').closest('.table-responsive').animate({ scrollTop: $('#loading_products_tbody').closest('.table-responsive')[0].scrollHeight }, "fast");
 }
 
-// Handle loading product type change - filter by supplier
-function handleLoadingTypeChange(selectElement, rowId) {
-  var type = $(selectElement).val();
-  var productSelect = $('#loading_product_select_' + rowId);
-
-  // Get supplier_id from the row
-  var supplierId = $('#loading_row_' + rowId).find('select[name^="loading_supplier_id"]').val();
-
-  // Clear product select and populate with filtered products
-  productSelect.html(getFilteredProducts(type, supplierId));
-
-  // Clear fields
-  $('#loading_item_code_' + rowId).val('');
-  $('#loading_cbm_' + rowId).val(0);
-  $('#loading_total_cbm_' + rowId).val(0);
-  $('#loading_pending_po_qty_' + rowId).val(0);
-  $('#loading_loading_list_qty_' + rowId).val(0);
-  $('#loading_in_stock_qty_' + rowId).val(0);
-  $('#loading_company_stock_' + rowId).val(0);
-  $('#loading_product_name_' + rowId).val('');
-}
-
 // Handle loading supplier change - filter products by supplier
 function handleLoadingSupplierChange(selectElement, rowId) {
   var supplierId = $(selectElement).val();
-  var typeSelect = $('#loading_row_' + rowId).find('select[name^="loading_product_type"]');
   var productSelect = $('#loading_product_select_' + rowId);
 
-  // If type is already selected, update product dropdown
-  if (typeSelect.length && typeSelect.val()) {
-    var type = typeSelect.val();
-    productSelect.html(getFilteredProducts(type, supplierId));
-  }
+  productSelect.html(getFilteredProducts(supplierId));
 
   // Clear product selection and fields if supplier changes
   productSelect.val('').trigger('change');
@@ -2129,34 +2085,26 @@ function handleLoadingProductChange(selectElement, rowId) {
       return false;
     }
 
-    // Check if product exists in Priority List - allow only if supplier and product type match
+    // Check if product exists in Priority List - allow only if supplier matches
     var supplierId = $('#loading_row_' + rowId).find('input[name^="loading_supplier_id"]').val() || $('#loading_row_' +
       rowId).find('select[name^="loading_supplier_id"]').val();
-    var productType = $('#loading_row_' + rowId).find('input[name^="loading_product_type"]').val() || $(
-      '#loading_row_' + rowId).find('select[name^="loading_product_type"]').val();
 
-    // Check if product exists in Priority List with different supplier/type
+    // Check if product exists in Priority List with different supplier
     var priorityListRow = $('#priority_tbody tr').filter(function() {
       var $row = $(this);
       var rowProductId = $row.find('input[name^="product_id"]').val();
-      var rowSupplierId = $row.find('input[name^="supplier_id"]').val() || $row.find('select[name^="supplier_id"]')
-        .val();
-      var rowProductType = $row.find('input[name^="product_type"]').val() || $row.find(
-        'select[name^="product_type"]').val();
       return rowProductId == productId && rowProductId != '';
     }).first();
 
     if (priorityListRow.length > 0) {
       var prioritySupplierId = priorityListRow.find('input[name^="supplier_id"]').val() || priorityListRow.find(
         'select[name^="supplier_id"]').val();
-      var priorityProductType = priorityListRow.find('input[name^="product_type"]').val() || priorityListRow.find(
-        'select[name^="product_type"]').val();
 
-      // Only allow if supplier and product type match
-      if (prioritySupplierId != supplierId || priorityProductType != productType) {
+      // Only allow if supplier matches
+      if (prioritySupplierId != supplierId) {
         Swal.fire({
           title: "Error!",
-          text: "This product exists in Priority List with a different supplier or product type. Please select the same supplier and product type to add it to Loading Products.",
+          text: "This product exists in Priority List with a different supplier. Please select the same supplier to add it to Loading Products.",
           icon: "error",
           customClass: {
             confirmButton: "btn btn-primary"

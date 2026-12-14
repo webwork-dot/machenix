@@ -8,10 +8,9 @@
 <script src="<?= base_url();?>app-assets/vendors/js/tables/datatable/buttons.html5.min.js"></script>
 <script src="<?= base_url();?>app-assets/vendors/js/tables/datatable/buttons.print.min.js"></script>
 
-<?php include('nav/nav_leads.php'); ?>
-
 <div class="row" id="table-bordered">
     <?php include('filter/customer_calls_filter.php'); ?>
+    <?php include('nav/nav_leads.php'); ?>
     <div class="col-12">
       <div class="card" style="border-top-left-radius: 0px;">
         <div class="card-body">
