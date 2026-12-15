@@ -121,7 +121,7 @@
              </div>
          </div>
         <div class="card-datatable d-report mb-2">
-            <?php if (is_access('228')) { ?>
+            <?php if (is_access('228') && $this->session->userdata('super_user_id') != '4') { ?>
                 <a href="<?php echo site_url('inventory/sales-order/add'); ?>" class="dt-button add-new desktop-tab add-btn btn btn-primary so-add-btn" tabindex="0" aria-controls="DataTables_Table_0" ><span><i class="feather icon-plus"></i> <?= get_phrase('add_sales_order');?></span></a>   
             <?php } elseif (is_access('229')) { ?>
                 <a href="<?php echo site_url('inventory/sales-invoice/add'); ?>" class="dt-button add-new desktop-tab add-btn btn btn-primary so-add-btn" tabindex="0" aria-controls="DataTables_Table_0" ><span><i class="feather icon-plus"></i> <?= get_phrase('add_sales_order');?></span></a>   

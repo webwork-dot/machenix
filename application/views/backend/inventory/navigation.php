@@ -250,6 +250,8 @@
                     $black_order_url = site_url('inventory/black-order');
                     if(is_access('393')) {
                         $black_order_url = site_url('inventory/black-order');
+                    } elseif (is_access('1017')) {
+                        $black_order_url = site_url('inventory/black-order?status=received');
                     } elseif (is_access('394')) {
                         $black_order_url = site_url('inventory/black-order?status=completed');
                     }

@@ -45,11 +45,15 @@
 <?php
     include('filter/date_range.php');
     $status = (isset($_GET['status']) && $_GET['status'] != '') ? $_GET['status'] : 'pending';
-    if ($status != 'completed' && !is_access('393') && is_access('394')) {
-        $status = 'completed';
-    } elseif ($status == 'completed' && !is_access('394') && is_access('393')) {
-        $status = 'pending';
+    $allowed_statuses = array();
+    if (is_access('393')) $allowed_statuses[] = 'pending';
+    if (is_access('1017')) $allowed_statuses[] = 'received';
+    if (is_access('394')) $allowed_statuses[] = 'completed';
+    if (!in_array($status, $allowed_statuses, true)) {
+        $status = !empty($allowed_statuses) ? $allowed_statuses[0] : 'pending';
     }
+    $is_pending = ($status == 'pending');
+    $is_received = ($status == 'received');
     $is_completed = ($status == 'completed');
 ?>
 	
@@ -60,15 +64,23 @@
 			<ul class="nav nav-pills bg-nav-pills nav-justified ">
                 <?php if (is_access('393')) { ?>
                 <li class="nav-item">
-                    <a href="<?php echo base_url();?>inventory/black-order" class="nav-link <?php echo (!$is_completed) ? 'active' : ''; ?>">
+                    <a href="<?php echo base_url();?>inventory/black-order" class="nav-link <?php echo $is_pending ? 'active' : ''; ?>">
                         <i class="mdi mdi-home-variant d-md-none d-block"></i>
                         <span class="d-none d-md-block">Pending</span>
                     </a>
                 </li>
                 <?php } ?>
+                <?php if (is_access('1017')) { ?>
+                <li class="nav-item">
+                    <a href="<?php echo base_url();?>inventory/black-order?status=received" class="nav-link <?php echo $is_received ? 'active' : ''; ?>">
+                        <i class="mdi mdi-home-variant d-md-none d-block"></i>
+                        <span class="d-none d-md-block">Received</span>
+                    </a>
+                </li>
+                <?php } ?>
                 <?php if (is_access('394')) { ?>
                 <li class="nav-item">
-                    <a href="<?php echo base_url();?>inventory/black-order?status=completed" class="nav-link <?php echo ($is_completed) ? 'active' : ''; ?>">
+                    <a href="<?php echo base_url();?>inventory/black-order?status=completed" class="nav-link <?php echo $is_completed ? 'active' : ''; ?>">
                         <i class="mdi mdi-home-variant d-md-none d-block"></i>
                         <span class="d-none d-md-block">Completed</span>
                     </a>
@@ -83,8 +95,8 @@
          <div class="card-body">
             <div class="row">
                <div class="col-md-12 mt-10">
-                  <h5 class="mb-0"><b>Total Black Order <span id="total_count"> (0)</span></b>
-                    <?php if (!$is_completed && is_access('404')) { ?>
+                  <h5 class="mb-0"><b><?php echo $is_received ? 'Total Received' : 'Total Black Order'; ?> <span id="total_count"> (0)</span></b>
+                    <?php if ($is_pending && is_access('404')) { ?>
                         <button type="button" id="btn_generate_invoice" class="btn btn-primary float-end" style="margin-top: -5px;" disabled>Generate Invoice</button>
                     <?php } ?>
 				  </h5>
@@ -95,7 +107,7 @@
           <table class="table leads-table" id="report-datatable">
                <thead>
                   <tr>
-                    <?php if (!$is_completed) { ?>
+                    <?php if ($is_pending) { ?>
                       <th style="width: 15px;">#</th>
                       <?php if (is_access('395')) { ?><th>Date</th><?php } ?>
                       <?php if (is_access('396')) { ?><th>Customer Name</th><?php } ?>
@@ -106,6 +118,17 @@
                       <?php if (is_access('401')) { ?><th>Warehouse</th><?php } ?>
                       <?php if (is_access('402')) { ?><th>Black Qty</th><?php } ?>
                       <?php if (is_access('403')) { ?><th>Actions</th><?php } ?>
+                    <?php } elseif ($is_received) { ?>
+                      <th style="width: 15px;">#</th>
+                      <?php if (is_access('1018')) { ?><th>Date</th><?php } ?>
+                      <?php if (is_access('1019')) { ?><th>Customer Name</th><?php } ?>
+                      <?php if (is_access('1020')) { ?><th>Order NO</th><?php } ?>
+                      <?php if (is_access('1021')) { ?><th>Product Name</th><?php } ?>
+                      <?php if (is_access('1022')) { ?><th>Item Code</th><?php } ?>
+                      <?php if (is_access('1023')) { ?><th>Batch No</th><?php } ?>
+                      <?php if (is_access('1024')) { ?><th>Warehouse</th><?php } ?>
+                      <?php if (is_access('1025')) { ?><th>Pending Qty</th><?php } ?>
+                      <?php if (is_access('1026')) { ?><th>Actions</th><?php } ?>
                     <?php } else { ?>
                       <th style="width: 15px;">#</th>
                       <?php if (is_access('406')) { ?><th>Date</th><?php } ?>
@@ -185,14 +208,16 @@
             },	
             "drawCallback": function (settings, json) {
                 $('[data-toggle="tooltip"]').tooltip('update');
-                <?php if (!$is_completed) { ?>
+                <?php if ($is_pending) { ?>
                 applyCheckboxVisibility();
                 <?php } ?>
             },
       
             "ajax":{
-                <?php if (!$is_completed) { ?>
+                <?php if ($is_pending) { ?>
                 "url": "<?php echo base_url('inventory/get_black_order'); ?>",
+                <?php } elseif ($is_received) { ?>
+                "url": "<?php echo base_url('inventory/get_received_black_order'); ?>",
                 <?php } else { ?>
                 "url": "<?php echo base_url('inventory/get_completed_black_order'); ?>",
                 <?php } ?>
@@ -202,7 +227,16 @@
                     data.date_range = '<?php echo (isset($_GET['date_range'])) ? $_GET['date_range']:'' ?>';	
                     data.customer_id = '<?php echo (isset($_GET['customer_id'])) ? $_GET['customer_id']:'' ?>';	
                     data.status = '<?php echo $status; ?>';
-                    data.datatype = <?php echo is_access($is_completed ? '932' : '930') ? '1' : '0'; ?>;
+                    <?php
+                        if ($is_received) {
+                            $datatype_access = '1028';
+                        } elseif ($is_completed) {
+                            $datatype_access = '932';
+                        } else {
+                            $datatype_access = '930';
+                        }
+                    ?>
+                    data.datatype = <?php echo is_access($datatype_access) ? '1' : '0'; ?>;
                 },
                 "beforeSend": function() {
                     $('.loader').show();
@@ -213,7 +247,7 @@
             },   
                      
             "columns": [
-                <?php if (!$is_completed) { ?>
+                <?php if ($is_pending) { ?>
                     { "data": "sr_no" },
                     <?php if (is_access('395')) { ?>{ "data": "date" },<?php } ?>
                     <?php if (is_access('396')) { ?>{ "data": "customer_name" },<?php } ?>
@@ -224,6 +258,17 @@
                     <?php if (is_access('401')) { ?>{ "data": "warehouse_name" },<?php } ?>
                     <?php if (is_access('402')) { ?>{ "data": "black_qty" },<?php } ?>
                     <?php if (is_access('403')) { ?>{ "data": "action" },<?php } ?>
+                <?php } elseif ($is_received) { ?>
+                    { "data": "sr_no" },
+                    <?php if (is_access('1018')) { ?>{ "data": "date" },<?php } ?>
+                    <?php if (is_access('1019')) { ?>{ "data": "customer_name" },<?php } ?>
+                    <?php if (is_access('1020')) { ?>{ "data": "order_no" },<?php } ?>
+                    <?php if (is_access('1021')) { ?>{ "data": "product_name" },<?php } ?>
+                    <?php if (is_access('1022')) { ?>{ "data": "item_code" },<?php } ?>
+                    <?php if (is_access('1023')) { ?>{ "data": "batch_no" },<?php } ?>
+                    <?php if (is_access('1024')) { ?>{ "data": "warehouse_name" },<?php } ?>
+                    <?php if (is_access('1025')) { ?>{ "data": "pending_qty" },<?php } ?>
+                    <?php if (is_access('1026')) { ?>{ "data": "action" },<?php } ?>
                 <?php } else { ?>
                     { "data": "sr_no" },
                     <?php if (is_access('406')) { ?>{ "data": "date" },<?php } ?>
@@ -238,7 +283,7 @@
             ], 
            
             "buttons": [
-                <?php if ((!$is_completed && is_access('405')) || ($is_completed && is_access('418'))) { ?>
+                <?php if (($is_pending && is_access('405')) || ($is_received && is_access('1027')) || ($is_completed && is_access('418'))) { ?>
                 {
                     "extend": 'excel',
                     "text": '<button class="btn btn-success waves-effect waves-float waves-light"><i class="fa fa-file-excel-o"></i>  Excel</button>',

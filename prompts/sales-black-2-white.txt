@@ -1,0 +1,11 @@
+In the sale order approve, add I wanna make some changes.. In a batch row, I wanna show the pending quantity of the selected product of the selected warehouse in a modal which is currently showing in the black order page (see the screenshot 1). Inside modal, I can select the quantity of available pending quantity only if I have the black quantity available in the batch. And I cannot select pending quantity more than available black quantity. After selection, there will be following conditions:
+
+1. Suppose I have 0 white and 5 black available quantities, and I selected 5 pending quantities, then automatically add 5 quantities in white qty input on that batch row. Don't allow user to decrease the white quantity lower than pending quantity.. Also don't allow to increase in this scenario.
+
+2. Suppose I have 2 white and 5 black available quantities, and I selected 5 pending quantities, then automatically add 5 quantities in white qty input on that batch row. Don't allow user to decrease the white quantity lower than pending quantity, user can increase this white qty column upto 7 in this case.
+
+3. If available black quantity is 0 or there is no pending quantity available of this product, then don't show this modal option. 
+
+4. If I add multiple batches in a single product, and select 1 pending quantity in suppose batch 1, so in another batch, I want you to show the quantity already selected in another batch.
+
+After submitting the sales form, I want you to store the total pending quantity in this column @database/sales_order_product_batch.sql:41  and the pending quantity rows that has been used in this batch in this table @database/sales_batch_pending_quantites.sql  since a batch can have multiple pending quantity row selected from multiple orders. Create a plan and use existing coding pattern. Keep the code clean and readable.

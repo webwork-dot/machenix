@@ -288,7 +288,7 @@
             </div>
           </div>
 
-          <div class="col-12 col-sm-2 mb-1">
+          <div class="col-12 col-sm-3 mb-1">
             <label class="form-label" for="customer_id">Customer <span class="required">*</span></label>
             <select class=" form-select select2" name="customer_id" id="customer_id" required>
               <option value="">Select Customer </option>
@@ -298,100 +298,98 @@
             </select>
           </div>
 
-          <div class="col-6 mb-1">
-            <div class="row">
-              <h6 class="mb-1">Billing Address</h6>
-              <div class="col-12 mb-1">
-                <div class="form-group">
-                  <label>Address</label>
-                  <textarea class="form-control" placeholder="Billing Address" rows="2" name="billing_address" id="billing_address"></textarea>
-                </div>
-              </div>
-              <div class="col-4 mb-1">
-                <label class="form-label" for="billing_state">Select State</label>
-                <select class="form-select select2 billing_state_id" name="billing_state_id" id="billing_state_id" onchange="get_billing_city(this.value);">
-                  <option value="">Select State</option>
-                  <?php foreach($states as $state){?>
-                  <option value="<?php echo $state['id'];?>"><?php echo $state['name'];?></option>
-                  <?php }?>
-                </select>
-              </div>
-              <div class="col-4 mb-1">
-                <label class="form-label" for="billing_city">Select City</label>
-                <select class="form-select select2 billing_city_id" name="billing_city_id" id="billing_city_id">
-                  <option value="">Select City</option>
-                </select>
-              </div>
-              <div class="col-4 mb-1">
-                <div class="form-group">
-                  <label>Pincode</label>
-                  <input type="text" class="form-control" placeholder="Pincode" name="billing_pincode" id="billing_pincode">
-                </div>
-              </div>
-              <div class="col-6 mb-1">
-                <div class="form-group">
-                  <label>GST Name</label>
-                  <input type="text" class="form-control" placeholder="GST Name" name="billing_gst" id="billing_gst">
-                </div>
-              </div>
-              <div class="col-6 mb-1">
-                <div class="form-group">
-                  <label>GST No</label>
-                  <input type="text" class="form-control" placeholder="GST No" name="billing_gst_no" id="billing_gst_no">
-                </div>
-              </div>
-              
-            </div>
-          </div>
-
-          <div class="col-6 mb-1">
-            <div class="row">
-              <h6 class="mb-1">Shipping Address</h6>
-              <div class="col-12 mb-1">
-                <div class="form-group">
-                  <label>Address</label>
-                  <textarea class="form-control" placeholder="Shipping Address" rows="2" name="shipping_address" id="shipping_address"></textarea>
-                </div>
-              </div>
-              <div class="col-4 mb-1">
-                <label class="form-label" for="shipping_state">Select State</label>
-                <select class="form-select select2 shipping_state_id" name="shipping_state_id" id="shipping_state_id" onchange="get_shipping_city(this.value);">
-                  <option value="">Select State</option>
-                  <?php foreach($states as $state){?>
-                  <option value="<?php echo $state['id'];?>"><?php echo $state['name'];?></option>
-                  <?php }?>
-                </select>
-              </div>
-              <div class="col-4 mb-1">
-                <label class="form-label" for="shipping_city">Select City</label>
-                <select class="form-select select2 shipping_city_id" name="shipping_city_id" id="shipping_city_id">
-                  <option value="">Select City</option>
-                </select>
-              </div>
-              <div class="col-4 mb-1">
-                <div class="form-group">
-                  <label>Pincode</label>
-                  <input type="text" class="form-control" placeholder="Pincode" name="shipping_pincode" id="shipping_pincode">
-                </div>
-              </div>
-              <div class="col-6 mb-1">
-                <div class="form-group">
-                  <label>GST Name</label>
-                  <input type="text" class="form-control" placeholder="GST Name" name="shipping_gst" id="shipping_gst">
-                </div>
-              </div>
-              <div class="col-6 mb-1">
-                <div class="form-group">
-                  <label>GST No</label>
-                  <input type="text" class="form-control" placeholder="GST No" name="shipping_gst_no" id="shipping_gst_no">
-                </div>
-              </div>
-              
-            </div>
-          </div>
-
           <div class="col-12 mb-1">
-            
+            <div class="row">
+              <div class="col-12 col-md-6 mb-1">
+                <div class="row">
+                  <h6 class="mb-1">Billing Address</h6>
+                  <div class="col-12 mb-1">
+                    <div class="form-group">
+                      <label>Address</label>
+                      <textarea class="form-control" placeholder="Billing Address" rows="2" name="billing_address" id="billing_address"></textarea>
+                    </div>
+                  </div>
+                  <div class="col-4 mb-1">
+                    <label class="form-label" for="billing_state">Select State</label>
+                    <select class="form-select select2 billing_state_id" name="billing_state_id" id="billing_state_id" onchange="get_billing_city(this.value);">
+                      <option value="">Select State</option>
+                      <?php foreach($states as $state){?>
+                      <option value="<?php echo $state['id'];?>"><?php echo $state['name'];?></option>
+                      <?php }?>
+                    </select>
+                  </div>
+                  <div class="col-4 mb-1">
+                    <label class="form-label" for="billing_city">Select City</label>
+                    <select class="form-select select2 billing_city_id" name="billing_city_id" id="billing_city_id">
+                      <option value="">Select City</option>
+                    </select>
+                  </div>
+                  <div class="col-4 mb-1">
+                    <div class="form-group">
+                      <label>Pincode</label>
+                      <input type="text" class="form-control" placeholder="Pincode" name="billing_pincode" id="billing_pincode">
+                    </div>
+                  </div>
+                  <div class="col-6 mb-1">
+                    <div class="form-group">
+                      <label>GST Name</label>
+                      <input type="text" class="form-control" placeholder="GST Name" name="billing_gst" id="billing_gst">
+                    </div>
+                  </div>
+                  <div class="col-6 mb-1">
+                    <div class="form-group">
+                      <label>GST No</label>
+                      <input type="text" class="form-control" placeholder="GST No" name="billing_gst_no" id="billing_gst_no">
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-12 col-md-6 mb-1">
+                <div class="row">
+                  <h6 class="mb-1">Shipping Address</h6>
+                  <div class="col-12 mb-1">
+                    <div class="form-group">
+                      <label>Address</label>
+                      <textarea class="form-control" placeholder="Shipping Address" rows="2" name="shipping_address" id="shipping_address"></textarea>
+                    </div>
+                  </div>
+                  <div class="col-4 mb-1">
+                    <label class="form-label" for="shipping_state">Select State</label>
+                    <select class="form-select select2 shipping_state_id" name="shipping_state_id" id="shipping_state_id" onchange="get_shipping_city(this.value);">
+                      <option value="">Select State</option>
+                      <?php foreach($states as $state){?>
+                      <option value="<?php echo $state['id'];?>"><?php echo $state['name'];?></option>
+                      <?php }?>
+                    </select>
+                  </div>
+                  <div class="col-4 mb-1">
+                    <label class="form-label" for="shipping_city">Select City</label>
+                    <select class="form-select select2 shipping_city_id" name="shipping_city_id" id="shipping_city_id">
+                      <option value="">Select City</option>
+                    </select>
+                  </div>
+                  <div class="col-4 mb-1">
+                    <div class="form-group">
+                      <label>Pincode</label>
+                      <input type="text" class="form-control" placeholder="Pincode" name="shipping_pincode" id="shipping_pincode">
+                    </div>
+                  </div>
+                  <div class="col-6 mb-1">
+                    <div class="form-group">
+                      <label>GST Name</label>
+                      <input type="text" class="form-control" placeholder="GST Name" name="shipping_gst" id="shipping_gst">
+                    </div>
+                  </div>
+                  <div class="col-6 mb-1">
+                    <div class="form-group">
+                      <label>GST No</label>
+                      <input type="text" class="form-control" placeholder="GST No" name="shipping_gst_no" id="shipping_gst_no">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="col-12 col-sm-3 mb-1">
@@ -453,7 +451,10 @@
                         <span class="badge" style="font-size: 10px; padding: 2px 4px; background-color: #28c76f !important; color: #ffffff !important; font-weight: bold;">Avail. White: <span class="avail-white-val">0</span></span>
                       </div>
                     </td>
-                    <td><input type="number" step="any" id="quantity_1" name="quantity[]" placeholder="Qty" onkeyup="calculate_amt('1')" value="1" class="form-control" required=""></td>
+                    <td class="text-center align-middle">
+                      <span class="product-qty-display" id="quantity_display_1">0</span>
+                      <input type="hidden" id="quantity_1" name="quantity[]" value="0">
+                    </td>
                     <td>
                       <input type="hidden" id="master_amount_1" name="master_amount[]" value="">
                     </td>
@@ -779,7 +780,10 @@ function appendRequirement() {
             <span class="badge" style="font-size: 10px; padding: 2px 4px; background-color: #28c76f !important; color: #ffffff !important; font-weight: bold;">Avail. White: <span class="avail-white-val">0</span></span>
           </div>
         </td>
-        <td><input type="number" step="any" id="quantity_${nextindex}" name="quantity[]" placeholder="Qty" value="1" class="form-control" onkeyup="calculate_amt('${nextindex}')" required></td>
+        <td class="text-center align-middle">
+          <span class="product-qty-display" id="quantity_display_${nextindex}">0</span>
+          <input type="hidden" id="quantity_${nextindex}" name="quantity[]" value="0">
+        </td>
         <td>
           <input type="hidden" id="master_amount_${nextindex}" name="master_amount[]">
         </td>
@@ -906,6 +910,8 @@ function appendRequirement() {
 
   function resetLineItem(index) {
     $('#available_' + index).val(0);
+    $('#quantity_' + index).val(0);
+    $('#quantity_display_' + index).text('0');
     $('#master_amount_' + index).val('');
     $('#bill_amount_' + index).val('');
     $('#gst_' + index).val('');
@@ -1292,17 +1298,6 @@ function appendRequirement() {
       var product_val = $('#product_id_' + index).val();
       if (!product_val) return; // skip empty/invalid rows
 
-      var product_qty = parseFloat($('#quantity_' + index).val()) || 0;
-      if (product_qty <= 0) {
-        Swal.fire({
-          title: "Error!",
-          text: "Product quantity must be greater than zero.",
-          icon: "error"
-        });
-        isValid = false;
-        return false;
-      }
-
       var total_batch_qty = 0;
       var has_batch = false;
       var batch_selected = true;
@@ -1339,10 +1334,10 @@ function appendRequirement() {
         return false;
       }
 
-      if (Math.abs(total_batch_qty - product_qty) > 0.001) {
+      if (total_batch_qty <= 0) {
         Swal.fire({
           title: "Error!",
-          text: "Total allocated batch quantity (" + total_batch_qty + ") does not match product quantity (" + product_qty + ") on line " + index + ".",
+          text: "Please enter batch quantity greater than zero for product line " + index + ".",
           icon: "error"
         });
         isValid = false;
@@ -1354,7 +1349,6 @@ function appendRequirement() {
   }
 
   function toggleMainRowReadonly(index, isReadonly) {
-    $('#quantity_' + index).prop('readonly', isReadonly);
     $('#master_amount_' + index).prop('readonly', isReadonly);
     $('#bill_amount_' + index).prop('readonly', isReadonly);
     $('#bill_total_' + index).prop('readonly', isReadonly);
@@ -1373,6 +1367,7 @@ function appendRequirement() {
     var total_bill_gst = 0;
     var total_black_amt = 0;
     var total_final = 0;
+    var total_amount = 0;
 
     $('.batch-row-' + index).each(function() {
       total_white += parseFloat($(this).find('.batch_white_qty_input').val()) || 0;
@@ -1382,10 +1377,14 @@ function appendRequirement() {
       total_bill_gst += parseFloat($(this).find('.batch_total_bill_gst_amount').val()) || 0;
       total_black_amt += parseFloat($(this).find('.batch_black_total_amt').val()) || 0;
       total_final += parseFloat($(this).find('.batch_final_total').val()) || 0;
+      total_amount += parseFloat($(this).find('.batch_total_amount').val()) || 0;
     });
 
     var total_allocated = total_white + total_black;
 
+    $('#quantity_' + index).val(total_allocated);
+    $('#quantity_display_' + index).text(total_allocated);
+    $('#total_amount_' + index).val(total_amount.toFixed(2));
     $('#bill_total_' + index).val(total_bill_amt.toFixed(2));
     $('#gst_amount_' + index).val(total_gst_amt.toFixed(2));
     $('#total_bill_gst_amount_' + index).val(total_bill_gst.toFixed(2));
@@ -1416,8 +1415,6 @@ function appendRequirement() {
       return;
     }
 
-    var product_qty = parseFloat($('#quantity_' + index).val()) || 0;
-    
     var white_qty = parseFloat(row.find('.batch_white_qty_input').val()) || 0;
     var black_qty = parseFloat(row.find('.batch_black_qty_input').val()) || 0;
     var rate_el = row.find('.batch_rate');
@@ -1457,24 +1454,6 @@ function appendRequirement() {
       });
       row.find('.batch_black_qty_input').val(0);
       black_qty = 0;
-    }
-
-    var total_white_across_batches = 0;
-    var total_black_across_batches = 0;
-    $('.batch-row-' + index).each(function() {
-      total_white_across_batches += parseFloat($(this).find('.batch_white_qty_input').val()) || 0;
-      total_black_across_batches += parseFloat($(this).find('.batch_black_qty_input').val()) || 0;
-    });
-
-    if ((total_white_across_batches + total_black_across_batches) > product_qty) {
-      Swal.fire({
-        title: "Warning!",
-        text: "Total Batch Quantity (" + (total_white_across_batches + total_black_across_batches) + ") cannot exceed Product Quantity (" + product_qty + ")",
-        icon: "warning"
-      });
-      $(element).val(0);
-      white_qty = parseFloat(row.find('.batch_white_qty_input').val()) || 0;
-      black_qty = parseFloat(row.find('.batch_black_qty_input').val()) || 0;
     }
 
     var total_batch_qty = white_qty + black_qty;

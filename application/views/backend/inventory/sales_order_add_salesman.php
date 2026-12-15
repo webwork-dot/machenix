@@ -443,7 +443,10 @@
                         <span class="badge" style="font-size: 10px; padding: 2px 4px; background-color: #82868b !important; color: #ffffff !important; font-weight: bold; margin-left: 5px;">Avail. Black: <span class="avail-black-val">0</span></span>
                       </div>
                     </td>
-                    <td><input type="number" step="any" id="quantity_1" name="quantity[]" placeholder="Qty" onkeyup="calculate_amt('1')" value="1" class="form-control" required=""></td>
+                    <td class="text-center align-middle">
+                      <span class="product-qty-display" id="quantity_display_1">0</span>
+                      <input type="hidden" id="quantity_1" name="quantity[]" value="0">
+                    </td>
                     <td class="col-intercompany" style="display: none;"></td>
                     <td class="col-intercompany" style="display: none;"></td>
                     <td>
@@ -785,7 +788,10 @@ function appendRequirement() {
             <span class="badge" style="font-size: 10px; padding: 2px 4px; background-color: #82868b !important; color: #ffffff !important; font-weight: bold; margin-left: 5px;">Avail. Black: <span class="avail-black-val">0</span></span>
           </div>
         </td>
-        <td><input type="number" step="any" id="quantity_${nextindex}" name="quantity[]" placeholder="Qty" value="1" class="form-control" onkeyup="calculate_amt('${nextindex}')" required></td>
+        <td class="text-center align-middle">
+          <span class="product-qty-display" id="quantity_display_${nextindex}">0</span>
+          <input type="hidden" id="quantity_${nextindex}" name="quantity[]" value="0">
+        </td>
         <td class="col-intercompany" style="${isOtherCompanyWarehouse() ? '' : 'display: none;'}"></td>
         <td class="col-intercompany" style="${isOtherCompanyWarehouse() ? '' : 'display: none;'}"></td>
         <td>
@@ -916,6 +922,8 @@ function appendRequirement() {
 
   function resetLineItem(index) {
     $('#available_' + index).val(0);
+    $('#quantity_' + index).val(0);
+    $('#quantity_display_' + index).text('0');
     $('#master_amount_' + index).val('');
     $('#bill_amount_' + index).val('');
     $('#gst_' + index).val('');
@@ -1305,17 +1313,6 @@ function appendRequirement() {
       var product_val = $('#product_id_' + index).val();
       if (!product_val) return; // skip empty/invalid rows
 
-      var product_qty = parseFloat($('#quantity_' + index).val()) || 0;
-      if (product_qty <= 0) {
-        Swal.fire({
-          title: "Error!",
-          text: "Product quantity must be greater than zero.",
-          icon: "error"
-        });
-        isValid = false;
-        return false;
-      }
-
       var total_batch_qty = 0;
       var has_batch = false;
       var batch_selected = true;
@@ -1352,10 +1349,10 @@ function appendRequirement() {
         return false;
       }
 
-      if (Math.abs(total_batch_qty - product_qty) > 0.001) {
+      if (total_batch_qty <= 0) {
         Swal.fire({
           title: "Error!",
-          text: "Total allocated batch quantity (" + total_batch_qty + ") does not match product quantity (" + product_qty + ") on line " + index + ".",
+          text: "Please enter batch quantity greater than zero for product line " + index + ".",
           icon: "error"
         });
         isValid = false;
@@ -1367,7 +1364,6 @@ function appendRequirement() {
   }
 
   function toggleMainRowReadonly(index, isReadonly) {
-    $('#quantity_' + index).prop('readonly', isReadonly);
     $('#master_amount_' + index).prop('readonly', isReadonly);
     $('#bill_amount_' + index).prop('readonly', isReadonly);
     $('#bill_total_' + index).prop('readonly', isReadonly);
@@ -1386,6 +1382,7 @@ function appendRequirement() {
     var total_bill_gst = 0;
     var total_black_amt = 0;
     var total_final = 0;
+    var total_amount = 0;
 
     $('.batch-row-' + index).each(function() {
       total_white += parseFloat($(this).find('.batch_white_qty_input').val()) || 0;
@@ -1395,10 +1392,14 @@ function appendRequirement() {
       total_bill_gst += parseFloat($(this).find('.batch_total_bill_gst_amount').val()) || 0;
       total_black_amt += parseFloat($(this).find('.batch_black_total_amt').val()) || 0;
       total_final += parseFloat($(this).find('.batch_final_total').val()) || 0;
+      total_amount += parseFloat($(this).find('.batch_total_amount').val()) || 0;
     });
 
     var total_allocated = total_white + total_black;
 
+    $('#quantity_' + index).val(cleanNum(total_allocated));
+    $('#quantity_display_' + index).text(cleanNum(total_allocated));
+    $('#total_amount_' + index).val(cleanNum(total_amount));
     $('#bill_total_' + index).val(cleanNum(total_bill_amt));
     $('#gst_amount_' + index).val(cleanNum(total_gst_amt));
     $('#total_bill_gst_amount_' + index).val(cleanNum(total_bill_gst));
@@ -1429,8 +1430,6 @@ function appendRequirement() {
       return;
     }
 
-    var product_qty = parseFloat($('#quantity_' + index).val()) || 0;
-    
     var white_qty = parseFloat(row.find('.batch_white_qty_input').val()) || 0;
     var black_qty = parseFloat(row.find('.batch_black_qty_input').val()) || 0;
     var rate_el = row.find('.batch_rate');
@@ -1450,9 +1449,30 @@ function appendRequirement() {
     
     var available_white = parseFloat(row.find('.available_white_qty').val()) || 0;
     var available_black = parseFloat(row.find('.available_black_qty').val()) || 0;
+    var pending_selected = parseFloat(row.find('.batch_pending_qty_input').val()) || 0;
+    var white_max = available_white + pending_selected;
+    var white_min = pending_selected > 0 ? pending_selected : 0;
 
-    // Validation
-    if (white_qty > available_white) {
+    // Validation — pending-selected white can exceed available white up to white_max
+    if (pending_selected > 0) {
+      if (white_qty < white_min) {
+        Swal.fire({
+          title: "Warning!",
+          text: "White Quantity cannot be less than selected pending quantity (" + white_min + ")",
+          icon: "warning"
+        });
+        row.find('.batch_white_qty_input').val(white_min);
+        white_qty = white_min;
+      } else if (white_qty > white_max) {
+        Swal.fire({
+          title: "Warning!",
+          text: "White Quantity (" + white_qty + ") cannot exceed Available White + Pending (" + white_max + ")",
+          icon: "warning"
+        });
+        row.find('.batch_white_qty_input').val(white_max);
+        white_qty = white_max;
+      }
+    } else if (white_qty > available_white) {
       Swal.fire({
         title: "Warning!",
         text: "White Quantity (" + white_qty + ") cannot exceed Available White Quantity (" + available_white + ")",
@@ -1460,6 +1480,18 @@ function appendRequirement() {
       });
       row.find('.batch_white_qty_input').val(0);
       white_qty = 0;
+    }
+
+    // Pending must come from available black; otherwise black may still draw from white via the total check below
+    if (pending_selected > 0 && (black_qty + pending_selected) > available_black) {
+      Swal.fire({
+        title: "Warning!",
+        text: "Black Quantity + Pending (" + (black_qty + pending_selected) + ") cannot exceed Available Black (" + available_black + ")",
+        icon: "warning"
+      });
+      var max_black = Math.max(0, available_black - pending_selected);
+      row.find('.batch_black_qty_input').val(max_black);
+      black_qty = max_black;
     }
 
     if ((white_qty + black_qty) > (available_white + available_black)) {
@@ -1470,24 +1502,6 @@ function appendRequirement() {
       });
       row.find('.batch_black_qty_input').val(0);
       black_qty = 0;
-    }
-
-    var total_white_across_batches = 0;
-    var total_black_across_batches = 0;
-    $('.batch-row-' + index).each(function() {
-      total_white_across_batches += parseFloat($(this).find('.batch_white_qty_input').val()) || 0;
-      total_black_across_batches += parseFloat($(this).find('.batch_black_qty_input').val()) || 0;
-    });
-
-    if ((total_white_across_batches + total_black_across_batches) > product_qty) {
-      Swal.fire({
-        title: "Warning!",
-        text: "Total Batch Quantity (" + (total_white_across_batches + total_black_across_batches) + ") cannot exceed Product Quantity (" + product_qty + ")",
-        icon: "warning"
-      });
-      $(element).val(0);
-      white_qty = parseFloat(row.find('.batch_white_qty_input').val()) || 0;
-      black_qty = parseFloat(row.find('.batch_black_qty_input').val()) || 0;
     }
 
     var bill_total = bill_amt * white_qty;
@@ -1600,6 +1614,13 @@ function appendRequirement() {
               <input type="number" step="any" class="form-control form-control-sm text-center batch_black_qty_input" name="batch_black_qty[${index}][]" id="batch_black_qty_${index}_${batch_index}" onkeyup="calculate_batch_amt(this, '${index}')" value="0" style="padding: 2px; height: 26px;">
               <input type="hidden" class="available_black_qty" name="available_black_qty[${index}][]" id="available_black_qty_${index}_${batch_index}" value="0">
             </div>
+          </div>
+          <div class="batch-pending-wrap mt-25 text-center" style="display: none;">
+            <button type="button" class="btn btn-outline-warning btn-sm waves-effect btn-pending-black" onclick="openPendingBlackModal(this, '${index}')">
+              Pending <span class="badge bg-warning text-dark batch-pending-badge">0</span>
+            </button>
+            <input type="hidden" class="batch_pending_qty_input" name="batch_pending_qty[${index}][]" value="0">
+            <input type="hidden" class="pending_sources_json" name="pending_sources_json[${index}][]" value="[]">
           </div>
         </td>
         <td class="col-intercompany" style="${isOtherCompanyWarehouse() ? '' : 'display: none;'}">
@@ -1742,6 +1763,241 @@ function appendRequirement() {
     }
   }
 
+  function parsePendingSourcesJson(row) {
+    try {
+      var parsed = JSON.parse(row.find('.pending_sources_json').val() || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function clearBatchPendingSelection(row) {
+    row.find('.batch_pending_qty_input').val(0);
+    row.find('.batch-pending-badge').text('0');
+    row.find('.pending_sources_json').val('[]');
+    row.find('.batch-pending-wrap').hide();
+    row.find('.batch_white_qty_input').prop('readonly', false);
+  }
+
+  function getSiblingPendingUsage(productIndex, excludeRow) {
+    var usage = {};
+    $('.batch-row-' + productIndex).each(function() {
+      if (excludeRow && this === excludeRow[0]) return;
+      parsePendingSourcesJson($(this)).forEach(function(item) {
+        var sourceId = String(item.id || '');
+        var qty = parseFloat(item.qty) || 0;
+        if (!sourceId || qty <= 0) return;
+        usage[sourceId] = (usage[sourceId] || 0) + qty;
+      });
+    });
+    return usage;
+  }
+
+  function refreshPendingButton(row, productIndex) {
+    var available_black = parseFloat(row.find('.available_black_qty').val()) || 0;
+    var warehouse_id = $('#warehouse_id').val();
+    var product_val = $('#product_id_' + productIndex).val();
+    var product_id = String(product_val || '').split('|')[0];
+
+    if (available_black <= 0 || !warehouse_id || warehouse_id == '0' || !product_id) {
+      clearBatchPendingSelection(row);
+      return;
+    }
+
+    $.ajax({
+      type: "POST",
+      url: "<?php echo base_url(); ?>inventory/get_product_pending_black_qty",
+      data: {
+        product_id: product_id,
+        warehouse_id: warehouse_id
+      },
+      dataType: 'json',
+      success: function(res) {
+        var rows = (res && res.data) ? res.data : [];
+        var siblingUsage = getSiblingPendingUsage(productIndex, row);
+        var hasRemaining = false;
+        for (var i = 0; i < rows.length; i++) {
+          var remaining = (parseFloat(rows[i].pending_qty) || 0) - (siblingUsage[String(rows[i].id)] || 0);
+          if (remaining > 0.001) {
+            hasRemaining = true;
+            break;
+          }
+        }
+
+        var currentPending = parseFloat(row.find('.batch_pending_qty_input').val()) || 0;
+        if (!hasRemaining && currentPending <= 0) {
+          clearBatchPendingSelection(row);
+          return;
+        }
+
+        row.data('pendingRowsCache', rows);
+        row.find('.batch-pending-wrap').show();
+      },
+      error: function() {
+        if ((parseFloat(row.find('.batch_pending_qty_input').val()) || 0) <= 0) {
+          clearBatchPendingSelection(row);
+        }
+      }
+    });
+  }
+
+  function openPendingBlackModal(btn, productIndex) {
+    var row = $(btn).closest('.batch-row');
+    var available_black = parseFloat(row.find('.available_black_qty').val()) || 0;
+    if (available_black <= 0) {
+      Swal.fire({ title: "Error!", text: "No available black quantity on this batch.", icon: "error" });
+      return;
+    }
+
+    var warehouse_id = $('#warehouse_id').val();
+    var product_val = $('#product_id_' + productIndex).val();
+    var product_id = String(product_val || '').split('|')[0];
+    if (!warehouse_id || warehouse_id == '0' || !product_id) {
+      Swal.fire({ title: "Error!", text: "Please select product and warehouse first.", icon: "error" });
+      return;
+    }
+
+    $('#pendingBlackModal').data('targetRow', row);
+    $('#pendingBlackModal').data('productIndex', productIndex);
+    $('#pending_modal_avail_black').text(available_black);
+    $('#pending_modal_tbody').html('<tr><td colspan="7" class="text-center text-muted">Loading...</td></tr>');
+    $('#pendingBlackModal').modal('show');
+
+    $.ajax({
+      type: "POST",
+      url: "<?php echo base_url(); ?>inventory/get_product_pending_black_qty",
+      data: {
+        product_id: product_id,
+        warehouse_id: warehouse_id
+      },
+      dataType: 'json',
+      success: function(res) {
+        var rows = (res && res.data) ? res.data : [];
+        row.data('pendingRowsCache', rows);
+        renderPendingBlackModalRows(row, productIndex, rows, available_black);
+      },
+      error: function() {
+        $('#pending_modal_tbody').html('<tr><td colspan="7" class="text-center text-danger">Failed to load pending quantities.</td></tr>');
+      }
+    });
+  }
+
+  function renderPendingBlackModalRows(row, productIndex, rows, available_black) {
+    var siblingUsage = getSiblingPendingUsage(productIndex, row);
+    var currentSelection = {};
+    parsePendingSourcesJson(row).forEach(function(item) {
+      var sourceId = String(item.id || '');
+      var qty = parseFloat(item.qty) || 0;
+      if (sourceId && qty > 0) currentSelection[sourceId] = qty;
+    });
+
+    if (!rows.length) {
+      $('#pending_modal_tbody').html('<tr><td colspan="7" class="text-center text-muted">No pending quantity available for this product.</td></tr>');
+      return;
+    }
+
+    var html = '';
+    var anyVisible = false;
+    rows.forEach(function(item) {
+      var sourceId = String(item.id);
+      var originalPending = parseFloat(item.pending_qty) || 0;
+      var usedElsewhere = siblingUsage[sourceId] || 0;
+      var remainingBase = Math.max(0, originalPending - usedElsewhere);
+      var selectedHere = currentSelection[sourceId] || 0;
+      var maxForRow = remainingBase;
+      if (maxForRow <= 0 && selectedHere <= 0) {
+        return;
+      }
+      anyVisible = true;
+      var checked = selectedHere > 0 ? 'checked' : '';
+      var qtyVal = selectedHere > 0 ? selectedHere : maxForRow;
+      html += '<tr class="pending-modal-row" data-source-id="' + sourceId + '" data-max-qty="' + maxForRow + '">' +
+        '<td class="text-center"><input type="checkbox" class="form-check-input pending-modal-check" ' + checked + '></td>' +
+        '<td>' + (item.order_no || '-') + '</td>' +
+        '<td>' + (item.product_name || '-') + '</td>' +
+        '<td>' + (item.batch_no || '-') + '</td>' +
+        '<td><input type="number" class="form-control form-control-sm pending-modal-original" value="' + originalPending + '" readonly style="width:80px;"></td>' +
+        '<td class="text-center small">' + (usedElsewhere > 0 ? usedElsewhere : '-') + '</td>' +
+        '<td><input type="number" step="any" min="0" max="' + maxForRow + '" class="form-control form-control-sm text-center pending-modal-received" value="' + qtyVal + '" ' + (selectedHere > 0 ? '' : 'disabled') + ' style="width:90px;"></td>' +
+        '</tr>';
+    });
+
+    if (!anyVisible) {
+      $('#pending_modal_tbody').html('<tr><td colspan="7" class="text-center text-muted">No remaining pending quantity (already selected on other batches).</td></tr>');
+      return;
+    }
+
+    $('#pending_modal_tbody').html(html);
+    $('#pending_modal_select_all').prop('checked', false);
+    updatePendingModalSelectedTotal();
+  }
+
+  function updatePendingModalSelectedTotal() {
+    var total = 0;
+    $('#pending_modal_tbody .pending-modal-row').each(function() {
+      if (!$(this).find('.pending-modal-check').is(':checked')) return;
+      total += parseFloat($(this).find('.pending-modal-received').val()) || 0;
+    });
+    $('#pending_modal_selected_total').text(total);
+    return total;
+  }
+
+  function applyPendingBlackSelection() {
+    var row = $('#pendingBlackModal').data('targetRow');
+    var productIndex = $('#pendingBlackModal').data('productIndex');
+    if (!row || !row.length) return;
+
+    var available_black = parseFloat(row.find('.available_black_qty').val()) || 0;
+    var available_white = parseFloat(row.find('.available_white_qty').val()) || 0;
+    var selected = [];
+    var total = 0;
+
+    $('#pending_modal_tbody .pending-modal-row').each(function() {
+      if (!$(this).find('.pending-modal-check').is(':checked')) return;
+      var sourceId = $(this).data('source-id');
+      var maxQty = parseFloat($(this).data('max-qty')) || 0;
+      var qty = parseFloat($(this).find('.pending-modal-received').val()) || 0;
+      if (qty <= 0) return;
+      if (qty > maxQty) qty = maxQty;
+      selected.push({ id: sourceId, qty: qty });
+      total += qty;
+    });
+
+    if (total > available_black + 0.001) {
+      Swal.fire({
+        title: "Warning!",
+        text: "Selected pending (" + total + ") cannot exceed available black (" + available_black + ") on this batch.",
+        icon: "warning"
+      });
+      return;
+    }
+
+    row.find('.pending_sources_json').val(JSON.stringify(selected));
+    row.find('.batch_pending_qty_input').val(total);
+    row.find('.batch-pending-badge').text(total);
+
+    var whiteInput = row.find('.batch_white_qty_input');
+    if (total > 0) {
+      whiteInput.val(total);
+      if (available_white <= 0) {
+        whiteInput.prop('readonly', true);
+      } else {
+        whiteInput.prop('readonly', false);
+      }
+    } else {
+      whiteInput.prop('readonly', false);
+    }
+
+    var black_qty = parseFloat(row.find('.batch_black_qty_input').val()) || 0;
+    if (black_qty + total > available_black) {
+      row.find('.batch_black_qty_input').val(Math.max(0, available_black - total));
+    }
+
+    $('#pendingBlackModal').modal('hide');
+    calculate_batch_amt(whiteInput, productIndex);
+  }
+
   function getBatchDetails(element, index) {
     var batch_id = $(element).val();
     var row = $(element).closest('.batch-row');
@@ -1769,6 +2025,7 @@ function appendRequirement() {
       row.find('.batch_total_amount').val(0);
       row.find('.batch_remark').val('');
       row.find('.batch_bill_remark').val('');
+      clearBatchPendingSelection(row);
       checkBatchRemarkRequirement(element);
       checkBatchBillRemarkRequirement(element);
       rollup_product_totals(index);
@@ -1813,6 +2070,7 @@ function appendRequirement() {
       row.find('.batch_total_amount').val(0);
       row.find('.batch_remark').val('');
       row.find('.batch_bill_remark').val('');
+      clearBatchPendingSelection(row);
       checkBatchRemarkRequirement(element);
       checkBatchBillRemarkRequirement(element);
       rollup_product_totals(index);
@@ -1828,6 +2086,7 @@ function appendRequirement() {
       },
       dataType: 'json',
       success: function(res) {
+        clearBatchPendingSelection(row);
         row.find('.available_white_qty').val(res.official_qty);
         row.find('.available_black_qty').val(res.black_qty);
         row.find('.avail-white-text').text(res.official_qty);
@@ -1835,8 +2094,8 @@ function appendRequirement() {
         row.attr('data-min-price', res.min_selling_price || 0);
         row.attr('data-min-billing-price', res.min_billing_price || 0);
         
-        row.find('.batch_actual_price').val(parseFloatcleanNum((res.actual_cost_with_exp || 0)));
-        row.find('.batch_official_price').val(parseFloatcleanNum((res.off_sale_price || 0)));
+        row.find('.batch_actual_price').val(cleanNum(res.actual_cost_with_exp || 0));
+        row.find('.batch_official_price').val(cleanNum(res.off_sale_price || 0));
 
         var main_rate = $('#master_amount_' + index).val();
         var main_gst = $('#gst_' + index).val();
@@ -1848,6 +2107,7 @@ function appendRequirement() {
         row.find('.batch_gst_per').val(main_gst);
         
         calculate_batch_amt(row.find('.batch_white_qty_input'), index);
+        refreshPendingButton(row, index);
       }
     });
   }
@@ -1903,8 +2163,80 @@ function appendRequirement() {
 
   $(document).ready(function() {
     checkWarehouseCompany();
+
+    $(document).on('change', '#pending_modal_select_all', function() {
+      var checked = $(this).is(':checked');
+      $('#pending_modal_tbody .pending-modal-check').prop('checked', checked).trigger('change');
+    });
+
+    $(document).on('change', '.pending-modal-check', function() {
+      var tr = $(this).closest('.pending-modal-row');
+      var received = tr.find('.pending-modal-received');
+      if ($(this).is(':checked')) {
+        received.prop('disabled', false);
+        if (!(parseFloat(received.val()) > 0)) {
+          received.val(tr.data('max-qty') || 0);
+        }
+      } else {
+        received.prop('disabled', true);
+      }
+      updatePendingModalSelectedTotal();
+    });
+
+    $(document).on('keyup change', '.pending-modal-received', function() {
+      var tr = $(this).closest('.pending-modal-row');
+      var maxQty = parseFloat(tr.data('max-qty')) || 0;
+      var val = parseFloat($(this).val()) || 0;
+      if (val > maxQty) {
+        $(this).val(maxQty);
+      }
+      if (val < 0) {
+        $(this).val(0);
+      }
+      updatePendingModalSelectedTotal();
+    });
   });
 </script>
+
+<!-- Pending Black Qty Modal -->
+<div class="modal fade" id="pendingBlackModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Products with Pending Black Quantities</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex justify-content-between mb-1 small">
+          <span>Available Black on selected batch: <strong id="pending_modal_avail_black">0</strong></span>
+          <span>Selected: <strong id="pending_modal_selected_total">0</strong></span>
+        </div>
+        <div class="table-responsive border rounded bg-white">
+          <table class="table table-bordered mb-0 compact-table">
+            <thead>
+              <tr>
+                <th style="width:40px;" class="text-center">
+                  <input type="checkbox" class="form-check-input" id="pending_modal_select_all">
+                </th>
+                <th>Original Order</th>
+                <th>Product Name</th>
+                <th>Batch No</th>
+                <th class="text-center" style="width:90px;">Qty</th>
+                <th class="text-center" style="width:100px;">Used Elsewhere</th>
+                <th class="text-center" style="width:120px;">Received Qty</th>
+              </tr>
+            </thead>
+            <tbody id="pending_modal_tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="applyPendingBlackSelection()">Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Price History Modal -->
 <div class="modal fade" id="priceHistoryModal" tabindex="-1" aria-hidden="true">

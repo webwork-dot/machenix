@@ -5007,6 +5007,16 @@ class Inventory extends CI_Controller
         }
     }
 
+    public function get_product_pending_black_qty()
+    {
+        if ($this->session->userdata('inventory_login') != true) {
+            redirect(site_url('login'), 'refresh');
+        }
+        if ($this->input->is_ajax_request()) {
+            $this->inventory_model->get_product_pending_black_qty();
+        }
+    }
+
     public function get_warehouse_product_qty()
     {
         if ($this->session->userdata('inventory_login') != true) {
@@ -5194,6 +5204,16 @@ class Inventory extends CI_Controller
         }
         if ($this->input->is_ajax_request()) {
             $this->inventory_model->get_completed_black_order();
+        }
+    }
+
+    public function get_received_black_order()
+    {
+        if ($this->session->userdata('inventory_login') != true) {
+            redirect(site_url('login'), 'refresh');
+        }
+        if ($this->input->is_ajax_request()) {
+            $this->inventory_model->get_received_black_order();
         }
     }
 
