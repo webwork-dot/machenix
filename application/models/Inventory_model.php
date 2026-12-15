@@ -20554,6 +20554,109 @@ class Inventory_model extends CI_Model
 		return array($reverted_data, $history_data);
 	}
 
+	/**
+	 * Reverse selected pending-black allocations for a sale order being cancelled/deleted.
+	 * - Restores inventory.pending_qty on the source batch inventory
+	 * - Reduces source SO batch recieved_black_qty
+	 * - Deletes sales_batch_pending_quantites rows
+	 * - Corrects sell-batch white/black for pending conversion after history stock restore
+	 */
+	private function revert_sales_order_pending_allocations($order_id, $sales)
+	{
+		$order_id = (int) $order_id;
+		$warehouse_id = (int) ($sales['warehouse_id'] ?? 0);
+		$reverted = array();
+
+		$batches = $this->db->where('order_id', $order_id)->get('sales_order_product_batch')->result_array();
+		if (empty($batches)) {
+			return $reverted;
+		}
+
+		foreach ($batches as $batch) {
+			$so_batch_id = (int) $batch['id'];
+			$allocs = $this->db->where('so_batch_id', $so_batch_id)->get('sales_batch_pending_quantites')->result_array();
+			$allocated_pending = 0.0;
+
+			$sop = $this->db->where('id', $batch['order_product_id'])->get('sales_order_product')->row_array();
+			$product_id = (int) ($sop['product_id'] ?? 0);
+
+			foreach ($allocs as $alloc) {
+				$source_id = (int) ($alloc['batch_id'] ?? 0);
+				$qty = (float) ($alloc['quantity'] ?? 0);
+				if ($source_id <= 0 || $qty <= 0) {
+					$this->db->where('id', $alloc['id'])->delete('sales_batch_pending_quantites');
+					continue;
+				}
+
+				$source = $this->db->where('id', $source_id)->get('sales_order_product_batch')->row_array();
+				if (!empty($source)) {
+					$new_received = max(0, (float) $source['recieved_black_qty'] - $qty);
+					$this->db->where('id', $source_id)->update('sales_order_product_batch', array(
+						'recieved_black_qty' => $new_received,
+					));
+
+					// Restore pending on the source inventory batch (same lookup as save)
+					if ($product_id > 0 && $warehouse_id > 0 && !empty($source['batch_no'])) {
+						$inv = $this->db->get_where('inventory', array(
+							'product_id' => $product_id,
+							'warehouse_id' => $warehouse_id,
+							'batch_no' => $source['batch_no'],
+						))->row_array();
+						if (!empty($inv)) {
+							$this->db->where('id', $inv['id'])->update('inventory', array(
+								'pending_qty' => (float) $inv['pending_qty'] + $qty,
+							));
+						}
+					}
+				}
+
+				$this->db->where('id', $alloc['id'])->delete('sales_batch_pending_quantites');
+				$allocated_pending += $qty;
+				$reverted[] = array(
+					'so_batch_id' => $so_batch_id,
+					'source_batch_id' => $source_id,
+					'quantity' => $qty,
+					'source_batch_no' => $source['batch_no'] ?? null,
+				);
+			}
+
+			// Fallback to batch.pending_qty if allocations missing but pending was stored
+			$line_pending = $allocated_pending > 0
+				? $allocated_pending
+				: (float) ($batch['pending_qty'] ?? 0);
+
+			// History restore adds form white/black; selected pending had converted white→black at sale
+			if ($line_pending > 0 && $product_id > 0 && $warehouse_id > 0 && !empty($batch['batch_no'])) {
+				$sell_inv = $this->db->get_where('inventory', array(
+					'product_id' => $product_id,
+					'warehouse_id' => $warehouse_id,
+					'batch_no' => $batch['batch_no'],
+				))->row_array();
+				if (!empty($sell_inv)) {
+					$new_official = (float) $sell_inv['official_qty'] - $line_pending;
+					$new_black = (float) $sell_inv['black_qty'] + $line_pending;
+					if ($new_official < 0) {
+						$new_official = 0;
+					}
+					$this->db->where('id', $sell_inv['id'])->update('inventory', array(
+						'official_qty' => $new_official,
+						'black_qty' => $new_black,
+					));
+				}
+			}
+
+			if ((float) ($batch['pending_qty'] ?? 0) > 0 || $allocated_pending > 0) {
+				$new_recv = max(0, (float) ($batch['recieved_black_qty'] ?? 0) - $line_pending);
+				$this->db->where('id', $so_batch_id)->update('sales_order_product_batch', array(
+					'pending_qty' => 0,
+					'recieved_black_qty' => $new_recv,
+				));
+			}
+		}
+
+		return $reverted;
+	}
+
 	public function sales_invoice_edit_post($invoice_order_id)
 	{
 		$this->db->trans_start();
@@ -26162,8 +26265,11 @@ class Inventory_model extends CI_Model
 					if ($tot_return > 0) {
 						$has_return_qty = true;
 					}
-					$tot_recieved = (float)($b['recieved_qty'] ?? 0) + (float)($b['recieved_black_qty'] ?? 0);
-					if ($tot_recieved > 0) {
+					// Selected pending marks recieved_black_qty at SO create (not invoice) — exclude it
+					$pending_marked = (float) ($b['pending_qty'] ?? 0);
+					$tot_recieved = (float) ($b['recieved_qty'] ?? 0)
+						+ max(0, (float) ($b['recieved_black_qty'] ?? 0) - $pending_marked);
+					if ($tot_recieved > 0.001) {
 						$has_recieved_qty = true;
 					}
 				}
@@ -26179,9 +26285,12 @@ class Inventory_model extends CI_Model
 
 			$reverted_data = [];
 			$history_data = [];
+			$pending_alloc_reverted = [];
 
 			if (empty($sales['is_cancelled'])) {
 				list($reverted_data, $history_data) = $this->revert_sales_order_stock($id, $sales);
+				// Restore selected pending allocations (inventory.pending + source received qty)
+				$pending_alloc_reverted = $this->revert_sales_order_pending_allocations($id, $sales);
 			}
 
 			if ($is_cancel) {
@@ -26209,9 +26318,10 @@ class Inventory_model extends CI_Model
 
 			// Create JSON log details
 			$log_json = [
-				'sale_order'    => $sales,
-				'reverted_data' => $reverted_data,
-				'history_data'  => $history_data
+				'sale_order'              => $sales,
+				'reverted_data'           => $reverted_data,
+				'history_data'            => $history_data,
+				'pending_alloc_reverted'  => $pending_alloc_reverted,
 			];
 
 			$log_data = array(
