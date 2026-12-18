@@ -6781,7 +6781,7 @@ class Inventory_model extends CI_Model
 			}
 		}
 
-		if(isset($_REQUEST['datatype']) && $_REQUEST['datatype'] != 0) {
+		if(isset($_REQUEST['datatype']) && $_REQUEST['datatype'] != 0 && $this->session->userdata('super_user_id') != 4) {
 			$keyword_filter .= " AND (added_by_id = '". $this->session->userdata('super_user_id') ."')";
 		} else {
 			$keyword_filter .= " AND (company_id = '$company_id')";
@@ -17925,6 +17925,8 @@ class Inventory_model extends CI_Model
 					$batch_black_amt          = $this->input->post('batch_black_amt');
 					$batch_black_total_amt    = $this->input->post('batch_black_total_amt');
 					$batch_final_total        = $this->input->post('batch_final_total');
+					$batch_pending_qty        = $this->input->post('batch_pending_qty');
+					$pending_sources_json     = $this->input->post('pending_sources_json');
 
 					$total_white_qty_sum = 0;
 
@@ -17998,7 +18000,25 @@ class Inventory_model extends CI_Model
 										throw new Exception('Batch details not found for batch ID: ' . $bid);
 									}
 
-									$allocated_qty = (float)($batch_white_qty[$row_index][$index] + $batch_black_qty[$row_index][$index]);
+									$white_qty_row = (float) ($batch_white_qty[$row_index][$index] ?? 0);
+									$black_qty_row = (float) ($batch_black_qty[$row_index][$index] ?? 0);
+									$line_pending = (float) ($batch_pending_qty[$row_index][$index] ?? 0);
+									$pending_sources = $this->decode_pending_sources_json($pending_sources_json[$row_index][$index] ?? '[]');
+									$allocated_qty = $white_qty_row + $black_qty_row;
+									$normal_white = max(0, $white_qty_row - $line_pending);
+									$black_to_deduct = $black_qty_row + $line_pending;
+
+									if ($line_pending > 0) {
+										if ($line_pending > (float) $batch_detail['black_qty'] + 0.001) {
+											throw new Exception('Pending quantity exceeds available black for ' . $product['name'] . ' batch ' . $batch_detail['batch_no']);
+										}
+										if ($white_qty_row + 0.001 < $line_pending) {
+											throw new Exception('White quantity cannot be less than selected pending for ' . $product['name']);
+										}
+										if ($white_qty_row > ((float) $batch_detail['official_qty'] + $line_pending) + 0.001) {
+											throw new Exception('White quantity exceeds available white + pending for ' . $product['name']);
+										}
+									}
 
 									$product_total_amt = $product_total_amt + ($allocated_qty * (float) $batch_rate[$row_index][$index]);
 									$data_product_bat = array(
@@ -18010,9 +18030,10 @@ class Inventory_model extends CI_Model
 										'avail_white_qty'	=> $batch_detail['official_qty'],
 										'avail_black_qty'	=> $batch_detail['black_qty'],
 										'qty'				=> $allocated_qty,
-										'white_qty'			=> (float) $batch_white_qty[$row_index][$index],
-										'black_qty'			=> (float) $batch_black_qty[$row_index][$index],
-										'recieved_black_qty'=> ($batch_detail['black_qty'] < $batch_black_qty[$row_index][$index]) ? $batch_detail['black_qty'] : $batch_black_qty[$row_index][$index],
+										'white_qty'			=> $white_qty_row,
+										'black_qty'			=> $black_qty_row,
+										'pending_qty'		=> $line_pending,
+										'recieved_black_qty'=> ($batch_detail['black_qty'] < $black_to_deduct) ? $batch_detail['black_qty'] : $black_to_deduct,
 
 										'amount'			=> (float) $batch_rate[$row_index][$index],
 										'remark'			=> isset($batch_remark[$row_index][$index]) ? clean_and_escape($batch_remark[$row_index][$index]) : null,
@@ -18029,29 +18050,32 @@ class Inventory_model extends CI_Model
 									);
 
 									$this->db->insert('sales_order_product_batch', $data_product_bat);
+									$so_batch_insert_id = $this->db->insert_id();
+									$this->save_batch_pending_allocations($so_batch_insert_id, $warehouse_id, $product_id, $line_pending, $pending_sources);
+									$data_product_bat['id'] = $so_batch_insert_id;
 									$product_log_data['batches'][] = $data_product_bat;
-									$total_white_qty_sum += (float) ($batch_white_qty[$row_index][$index] ?? 0);
+									$total_white_qty_sum += $white_qty_row;
+
+									$batch_detail = $this->db->where('id', $bid)->get('inventory')->row_array();
 
 									if ($batch_detail['quantity'] < $allocated_qty || $batch_detail['quantity'] == 0) {
 										throw new Exception('Insufficient stock for ' . $product['name'] . ' in batch ' . $batch_detail['batch_no'] . '. Available Live Qty: ' . $batch_detail['quantity'] . '.');
 									} else {
-										// Update batch quantities
 										$new_qty = $batch_detail['quantity'] - $allocated_qty;
-										$new_black_qty = ($batch_detail['black_qty'] >= $batch_black_qty[$row_index][$index]) ? $batch_detail['black_qty'] - $batch_black_qty[$row_index][$index] : 0;
-										
-										$deducted_official = $batch_white_qty[$row_index][$index];
-										if ($batch_detail['black_qty'] < $batch_black_qty[$row_index][$index]) {
-											$deducted_official += ($batch_black_qty[$row_index][$index] - $batch_detail['black_qty']);
+										$created_pending = 0;
+
+										if ($batch_detail['black_qty'] >= $black_to_deduct) {
+											$new_black_qty = $batch_detail['black_qty'] - $black_to_deduct;
+											$new_official_qty = $batch_detail['official_qty'] - $normal_white;
+										} else {
+											$this->db->where('id', $order_id)->update('sales_order', ["is_weird" => 1]);
+											$created_pending = $black_to_deduct - $batch_detail['black_qty'];
+											$new_black_qty = 0;
+											$new_official_qty = $batch_detail['official_qty'] - $normal_white - $created_pending;
 										}
-										$new_official_qty = $batch_detail['official_qty'] - $deducted_official;
 										if ($new_official_qty < 0) $new_official_qty = 0;
 
-										$pending_qty = 0;
-										if ($batch_detail['black_qty'] < $batch_black_qty[$row_index][$index]){
-											$this->db->where('id', $order_id)->update('sales_order', ["is_weird" => 1]);
-
-											$pending_qty = ($batch_black_qty[$row_index][$index] - $batch_detail['black_qty']);
-										}
+										$pending_qty = $created_pending;
 
 										$this->db->where('id', $bid)->update('inventory', array(
 											'quantity' => $new_qty,

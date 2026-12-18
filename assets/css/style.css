@@ -1046,14 +1046,14 @@ table.table button {
 
 .d-report .dropdown-menu.show {
     display: block;
-    position: relative!important;
+    position: absolute !important;
     z-index: 999999;
 } 
 
 
 .d-report .dropdown-menu.show {
     display: block;
-    position: relative!important;
+    position: absolute !important;
     z-index: 999999;
 }
 
