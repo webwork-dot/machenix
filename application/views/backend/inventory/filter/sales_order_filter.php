@@ -1,4 +1,11 @@
-<?php if (is_access('217') || is_access('218')) { ?>
+<?php
+$so_show_status_filter = !empty($so_show_status_filter) && is_access('227');
+$so_booking_status = 'all';
+if ($so_show_status_filter && isset($_GET['booking_status']) && in_array($_GET['booking_status'], array('all', 'pending', 'intimation', 'hold'), true)) {
+    $so_booking_status = $_GET['booking_status'];
+}
+?>
+<?php if (is_access('217') || is_access('218') || $so_show_status_filter) { ?>
 <div class="filter-accordion accordion mx-filter" id="accordionFilter">
    <div class="collapse-margin card ">
 	  <div class="card-header" id="headingOne" data-toggle="collapse" role="button" data-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
@@ -20,7 +27,7 @@
 								<?php
 								// Preserve existing GET parameters like customer_id, etc.
 								foreach ($_GET as $key => $val) {
-									if (!in_array($key, ['date_range', 'delivery_date_range', 'search'])) {
+									if (!in_array($key, ['date_range', 'delivery_date_range', 'booking_status', 'search'])) {
 										if (is_array($val)) {
 											foreach ($val as $subVal) {
 												echo '<input type="hidden" name="' . htmlspecialchars($key) . '[]" value="' . htmlspecialchars($subVal) . '">';
@@ -49,13 +56,27 @@
 								</div>
 								<?php } ?>
 
+								<?php if ($so_show_status_filter) { ?>
+								<div class="col-md-2 col-12">
+									<div class="form-group mb-0">
+										<label>Status</label>
+										<select class="form-control bg-white" name="booking_status" id="so-status-filter">
+											<option value="all" <?php echo $so_booking_status === 'all' ? 'selected' : ''; ?>>All</option>
+											<option value="pending" <?php echo $so_booking_status === 'pending' ? 'selected' : ''; ?>>Pending</option>
+											<option value="intimation" <?php echo $so_booking_status === 'intimation' ? 'selected' : ''; ?>>Intimation</option>
+											<option value="hold" <?php echo $so_booking_status === 'hold' ? 'selected' : ''; ?>>Hold</option>
+										</select>
+									</div>
+								</div>
+								<?php } ?>
+
 								<div class="col-md-3">
 									<label style="display: block;">&nbsp; </label>
 									<div class="form-group mb-0">
 										<button type="submit" name="search" value="true" id="btn_verify" class="btn btn-primary btn_verify mr-1 mb-0 waves-effect waves-float waves-light">Search</button>
 										<?php if(isset($_GET['search'])):
 											$reset_params = $_GET;
-											unset($reset_params['search'], $reset_params['date_range'], $reset_params['delivery_date_range']);
+											unset($reset_params['search'], $reset_params['date_range'], $reset_params['delivery_date_range'], $reset_params['booking_status']);
 											$reset_query = http_build_query($reset_params);
 											$reset_url = currentUrl(true) . ($reset_query ? '?' . $reset_query : '');
 										?>

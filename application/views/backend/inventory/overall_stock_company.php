@@ -66,8 +66,8 @@
                             <th>PO Qty</th>
                             <th>Priority Qty</th>
                             <th>Loading Qty</th>
-                            <th>Cost</th>
-                            <th>Cost with Expense</th>
+                            <th>Cst</th>
+                            <th>Cst with Expense</th>
                             <th>Actions</th>
                         </tr>
                     </thead>

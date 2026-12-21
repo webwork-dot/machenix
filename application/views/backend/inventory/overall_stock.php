@@ -847,59 +847,59 @@
 						<div class="filter-menu-body" id="column-filters-container">
 							<div class="filter-menu-label">Data Options</div>
 							<label class="filter-chip" for="toggle-stock-company" title="Expand or collapse all products with company stock (without batches)">
-								<input type="checkbox" id="toggle-stock-company">
+								<input type="checkbox" autocomplete="off" id="toggle-stock-company">
 								<span class="chip-box"><i class="feather icon-check"></i></span>
 								<span class="chip-text">Stock with Company</span>
 							</label>
 							<label class="filter-chip" for="toggle-stock-batch" title="Expand or collapse all products with companies and batches">
-								<input type="checkbox" id="toggle-stock-batch">
+								<input type="checkbox" autocomplete="off" id="toggle-stock-batch">
 								<span class="chip-box"><i class="feather icon-check"></i></span>
 								<span class="chip-text">Stock with Batch</span>
 							</label>
 							<label class="filter-chip" for="toggle-zero-qty" title="Show products, companies and batches with zero quantity">
-								<input type="checkbox" id="toggle-zero-qty">
+								<input type="checkbox" autocomplete="off" id="toggle-zero-qty">
 								<span class="chip-box"><i class="feather icon-check"></i></span>
 								<span class="chip-text">Show Item/Batch with Zero Qty</span>
 							</label>
 
 							<div class="filter-menu-label">Columns</div>
 							<label class="filter-chip active" for="toggle-product-col" title="Toggle Product Name column">
-								<input type="checkbox" id="toggle-product-col" class="column-filter-checkbox" checked>
+								<input type="checkbox" autocomplete="off" id="toggle-product-col" class="column-filter-checkbox" checked>
 								<span class="chip-box"><i class="feather icon-check"></i></span>
 								<span class="chip-text">Product</span>
 							</label>
 							<label class="filter-chip" for="toggle-model-col" title="Toggle Model No column">
-								<input type="checkbox" id="toggle-model-col" class="column-filter-checkbox">
+								<input type="checkbox" autocomplete="off" id="toggle-model-col" class="column-filter-checkbox">
 								<span class="chip-box"><i class="feather icon-check"></i></span>
 								<span class="chip-text">Model</span>
 							</label>
 							<label class="filter-chip active" for="toggle-booked-qty" title="Toggle Booked Quantity column">
-								<input type="checkbox" id="toggle-booked-qty" class="column-filter-checkbox" checked>
+								<input type="checkbox" autocomplete="off" id="toggle-booked-qty" class="column-filter-checkbox" checked>
 								<span class="chip-box"><i class="feather icon-check"></i></span>
 								<span class="chip-text">Booked Qty</span>
 							</label>
 							<label class="filter-chip active" for="toggle-po-qty" title="Toggle PO, Priority, Loading Quantity columns">
-								<input type="checkbox" id="toggle-po-qty" class="column-filter-checkbox" checked>
+								<input type="checkbox" autocomplete="off" id="toggle-po-qty" class="column-filter-checkbox" checked>
 								<span class="chip-box"><i class="feather icon-check"></i></span>
 								<span class="chip-text">PO/Priority/Loading Qty</span>
 							</label>
 							<label class="filter-chip active" for="toggle-act-cost" title="Toggle Actual Cost columns (Act Cost Exp, Act Cost Amt)">
-								<input type="checkbox" id="toggle-act-cost" class="column-filter-checkbox" checked>
+								<input type="checkbox" autocomplete="off" id="toggle-act-cost" class="column-filter-checkbox" checked>
 								<span class="chip-box"><i class="feather icon-check"></i></span>
 								<span class="chip-text">Actual Cost</span>
 							</label>
 							<label class="filter-chip active" for="toggle-act-cost-pc" title="Toggle Actual Cost Per Pc columns (Act Cost / exp, Act Cost / Amt)">
-								<input type="checkbox" id="toggle-act-cost-pc" class="column-filter-checkbox" checked>
+								<input type="checkbox" autocomplete="off" id="toggle-act-cost-pc" class="column-filter-checkbox" checked>
 								<span class="chip-box"><i class="feather icon-check"></i></span>
 								<span class="chip-text">Actual Cost Per Pc</span>
 							</label>
 							<label class="filter-chip active" for="toggle-off-cost" title="Toggle Official Cost columns (Off Cost Exp, Off Cost Amt)">
-								<input type="checkbox" id="toggle-off-cost" class="column-filter-checkbox" checked>
+								<input type="checkbox" autocomplete="off" id="toggle-off-cost" class="column-filter-checkbox" checked>
 								<span class="chip-box"><i class="feather icon-check"></i></span>
 								<span class="chip-text">Official Cost</span>
 							</label>
 							<label class="filter-chip active" for="toggle-off-cost-pc" title="Toggle Official Cost Per Pc columns (Off Cost / exp, Off Cost / Amt)">
-								<input type="checkbox" id="toggle-off-cost-pc" class="column-filter-checkbox" checked>
+								<input type="checkbox" autocomplete="off" id="toggle-off-cost-pc" class="column-filter-checkbox" checked>
 								<span class="chip-box"><i class="feather icon-check"></i></span>
 								<span class="chip-text">Official Cost Per Pc</span>
 							</label>
@@ -929,10 +929,10 @@
 							<th class="text-end">PO Qty</th>
 							<th class="text-end">Priority Qty</th>
 							<th class="text-end">Loading Qty</th>
-							<th class="text-end th-cost-wrap">Act Cost Exp</th>
-							<th class="text-end th-cost-wrap">Act Cost Amt</th>
-							<th class="text-end th-cost-wrap">Off Cost Exp</th>
-							<th class="text-end th-cost-wrap">Off Cost Amt</th>
+							<th class="text-end th-cost-wrap">Act Cst Exp</th>
+							<th class="text-end th-cost-wrap">Act Cst Amt</th>
+							<th class="text-end th-cost-wrap">Off Cst Exp</th>
+							<th class="text-end th-cost-wrap">Off Cst Amt</th>
 							<!-- Action column hidden on main overall stock table -->
 						</tr>
 					</thead>
@@ -1129,6 +1129,25 @@
 
     var currentStockMode = 'all';
 
+    function resetStockFilterInputs() {
+        currentStockMode = 'all';
+        $('.stock-pill-btn').removeClass('active');
+        $('.stock-pill-btn[data-stock-mode="all"]').addClass('active');
+        $('.stock-table-card').removeClass('stock-mode-all stock-mode-white stock-mode-black').addClass('stock-mode-all');
+
+        $('#toggle-stock-company').prop('checked', false).closest('.filter-chip').removeClass('active');
+        $('#toggle-stock-batch').prop('checked', false).closest('.filter-chip').removeClass('active');
+        $('#toggle-zero-qty').prop('checked', false).closest('.filter-chip').removeClass('active');
+        $('#toggle-product-col').prop('checked', true).closest('.filter-chip').addClass('active');
+        $('#toggle-model-col').prop('checked', false).closest('.filter-chip').removeClass('active');
+        $('#toggle-booked-qty').prop('checked', true).closest('.filter-chip').addClass('active');
+        $('#toggle-po-qty').prop('checked', true).closest('.filter-chip').addClass('active');
+        $('#toggle-act-cost').prop('checked', true).closest('.filter-chip').addClass('active');
+        $('#toggle-act-cost-pc').prop('checked', true).closest('.filter-chip').addClass('active');
+        $('#toggle-off-cost').prop('checked', true).closest('.filter-chip').addClass('active');
+        $('#toggle-off-cost-pc').prop('checked', true).closest('.filter-chip').addClass('active');
+    }
+
     function formatProductChildRow(rowData) {
         var showZeroQty = $('#toggle-zero-qty').is(':checked');
         var allCompanies = rowData.companies || [];
@@ -1216,10 +1235,10 @@
             html += '        <th class="text-end col-batch-po" style="width: 70px;' + (showPo ? '' : 'display:none;') + '" ' + stylePo + '>PO Qty</th>';
             html += '        <th class="text-end col-batch-po" style="width: 80px;' + (showPo ? '' : 'display:none;') + '" ' + stylePo + '>Priority Qty</th>';
             html += '        <th class="text-end col-batch-po" style="width: 80px;' + (showPo ? '' : 'display:none;') + '" ' + stylePo + '>Loading Qty</th>';
-            html += '        <th class="text-end col-batch-act-cost" style="width: 100px;' + (showActCost ? '' : 'display:none;') + '" ' + styleActCost + '>Act Cost Exp</th>';
-            html += '        <th class="text-end col-batch-act-cost" style="width: 100px;' + (showActCost ? '' : 'display:none;') + '" ' + styleActCost + '>Act Cost Amt</th>';
-            html += '        <th class="text-end col-batch-off-cost" style="width: 100px;' + (showOffCost ? '' : 'display:none;') + '" ' + styleOffCost + '>Off Cost Exp</th>';
-            html += '        <th class="text-end col-batch-off-cost" style="width: 100px;' + (showOffCost ? '' : 'display:none;') + '" ' + styleOffCost + '>Off Cost Amt</th>';
+            html += '        <th class="text-end col-batch-act-cost" style="width: 100px;' + (showActCost ? '' : 'display:none;') + '" ' + styleActCost + '>Act Cst Exp</th>';
+            html += '        <th class="text-end col-batch-act-cost" style="width: 100px;' + (showActCost ? '' : 'display:none;') + '" ' + styleActCost + '>Act Cst Amt</th>';
+            html += '        <th class="text-end col-batch-off-cost" style="width: 100px;' + (showOffCost ? '' : 'display:none;') + '" ' + styleOffCost + '>Off Cst Exp</th>';
+            html += '        <th class="text-end col-batch-off-cost" style="width: 100px;' + (showOffCost ? '' : 'display:none;') + '" ' + styleOffCost + '>Off Cst Amt</th>';
             html += '        <th class="text-center col-sub-action" style="width: 70px;">Action</th>';
             html += '      </tr>';
             html += '    </thead>';
@@ -1348,14 +1367,14 @@
                     html += '                <th class="text-end col-batch-po" style="width: 70px;' + (showPo ? '' : 'display:none;') + '" ' + stylePo + '>PO Qty</th>';
                     html += '                <th class="text-end col-batch-po" style="width: 80px;' + (showPo ? '' : 'display:none;') + '" ' + stylePo + '>Priority Qty</th>';
                     html += '                <th class="text-end col-batch-po" style="width: 80px;' + (showPo ? '' : 'display:none;') + '" ' + stylePo + '>Loading Qty</th>';
-                    html += '                <th class="text-end col-batch-act-pc" style="width: 100px;' + (showActPc ? '' : 'display:none;') + '" ' + styleActPc + '>Act Cost / exp</th>';
-                    html += '                <th class="text-end col-batch-act-cost" style="width: 100px;' + (showActCost ? '' : 'display:none;') + '" ' + styleActCost + '>Act Cost Exp</th>';
-                    html += '                <th class="text-end col-batch-act-pc" style="width: 100px;' + (showActPc ? '' : 'display:none;') + '" ' + styleActPc + '>Act Cost / Amt</th>';
-                    html += '                <th class="text-end col-batch-act-cost" style="width: 100px;' + (showActCost ? '' : 'display:none;') + '" ' + styleActCost + '>Act Cost Amt</th>';
-                    html += '                <th class="text-end col-batch-off-pc" style="width: 100px;' + (showOffPc ? '' : 'display:none;') + '" ' + styleOffPc + '>Off Cost / exp</th>';
-                    html += '                <th class="text-end col-batch-off-cost" style="width: 100px;' + (showOffCost ? '' : 'display:none;') + '" ' + styleOffCost + '>Off Cost Exp</th>';
-                    html += '                <th class="text-end col-batch-off-pc" style="width: 100px;' + (showOffPc ? '' : 'display:none;') + '" ' + styleOffPc + '>Off Cost / Amt</th>';
-                    html += '                <th class="text-end col-batch-off-cost" style="width: 100px;' + (showOffCost ? '' : 'display:none;') + '" ' + styleOffCost + '>Off Cost Amt</th>';
+                    html += '                <th class="text-end col-batch-act-pc" style="width: 100px;' + (showActPc ? '' : 'display:none;') + '" ' + styleActPc + '>Act Cst / exp</th>';
+                    html += '                <th class="text-end col-batch-act-cost" style="width: 100px;' + (showActCost ? '' : 'display:none;') + '" ' + styleActCost + '>Act Cst Exp</th>';
+                    html += '                <th class="text-end col-batch-act-pc" style="width: 100px;' + (showActPc ? '' : 'display:none;') + '" ' + styleActPc + '>Act Cst / Amt</th>';
+                    html += '                <th class="text-end col-batch-act-cost" style="width: 100px;' + (showActCost ? '' : 'display:none;') + '" ' + styleActCost + '>Act Cst Amt</th>';
+                    html += '                <th class="text-end col-batch-off-pc" style="width: 100px;' + (showOffPc ? '' : 'display:none;') + '" ' + styleOffPc + '>Off Cst / exp</th>';
+                    html += '                <th class="text-end col-batch-off-cost" style="width: 100px;' + (showOffCost ? '' : 'display:none;') + '" ' + styleOffCost + '>Off Cst Exp</th>';
+                    html += '                <th class="text-end col-batch-off-pc" style="width: 100px;' + (showOffPc ? '' : 'display:none;') + '" ' + styleOffPc + '>Off Cst / Amt</th>';
+                    html += '                <th class="text-end col-batch-off-cost" style="width: 100px;' + (showOffCost ? '' : 'display:none;') + '" ' + styleOffCost + '>Off Cst Amt</th>';
                     html += '              </tr>';
                     html += '            </thead>';
                     html += '            <tbody>';
@@ -1421,6 +1440,8 @@
     }
 
     $(document).ready(function ($) {
+        resetStockFilterInputs();
+
         function renderCategorySubheaders(api) {
             var dt = api || dataTable;
             if (!dt) {
@@ -1478,7 +1499,7 @@
             "language": {
                 sLengthMenu: "Show _MENU_ entries",
                 search: "",
-                searchPlaceholder: "Search product name, category, batch no...",
+                searchPlaceholder: "Search product, category, supplier, batch...",
                 processing: '<div class="spinner-border spinner-border-sm text-primary" role="status"><span class="visually-hidden">Loading...</span></div>'
             },
             "drawCallback": function (settings) {
@@ -1971,33 +1992,49 @@
             applyColumnFilters();
         });
 
+        function resetStockFiltersToDefault(reloadAlways, resetMode) {
+            var zeroWasChecked = $('#toggle-zero-qty').is(':checked');
+            var modeWasChanged = currentStockMode !== 'all';
+
+            if (resetMode) {
+                resetStockFilterInputs();
+            } else {
+                $('#toggle-stock-company').prop('checked', false).closest('.filter-chip').removeClass('active');
+                $('#toggle-stock-batch').prop('checked', false).closest('.filter-chip').removeClass('active');
+                $('#toggle-zero-qty').prop('checked', false).closest('.filter-chip').removeClass('active');
+                $('#toggle-product-col').prop('checked', true).closest('.filter-chip').addClass('active');
+                $('#toggle-model-col').prop('checked', false).closest('.filter-chip').removeClass('active');
+                $('#toggle-booked-qty').prop('checked', true).closest('.filter-chip').addClass('active');
+                $('#toggle-po-qty').prop('checked', true).closest('.filter-chip').addClass('active');
+                $('#toggle-act-cost').prop('checked', true).closest('.filter-chip').addClass('active');
+                $('#toggle-act-cost-pc').prop('checked', true).closest('.filter-chip').addClass('active');
+                $('#toggle-off-cost').prop('checked', true).closest('.filter-chip').addClass('active');
+                $('#toggle-off-cost-pc').prop('checked', true).closest('.filter-chip').addClass('active');
+            }
+
+            collapseAllBatches();
+            applyColumnFilters();
+
+            if (reloadAlways || zeroWasChecked || (resetMode && modeWasChanged)) {
+                dataTable.ajax.reload();
+            }
+        }
+
         // Reset Filter Handler
         $('#btn-reset-col-filters').on('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            $('#toggle-stock-company').prop('checked', false).closest('.filter-chip').removeClass('active');
-            $('#toggle-stock-batch').prop('checked', false).closest('.filter-chip').removeClass('active');
-            collapseAllBatches();
-
-            var zeroWasChecked = $('#toggle-zero-qty').is(':checked');
-            $('#toggle-zero-qty').prop('checked', false).closest('.filter-chip').removeClass('active');
-
-            $('#toggle-product-col').prop('checked', true).closest('.filter-chip').addClass('active');
-            $('#toggle-model-col').prop('checked', false).closest('.filter-chip').removeClass('active');
-            $('#toggle-booked-qty').prop('checked', true).closest('.filter-chip').addClass('active');
-            $('#toggle-po-qty').prop('checked', true).closest('.filter-chip').addClass('active');
-            $('#toggle-act-cost').prop('checked', true).closest('.filter-chip').addClass('active');
-            $('#toggle-act-cost-pc').prop('checked', true).closest('.filter-chip').addClass('active');
-            $('#toggle-off-cost').prop('checked', true).closest('.filter-chip').addClass('active');
-            $('#toggle-off-cost-pc').prop('checked', true).closest('.filter-chip').addClass('active');
-            applyColumnFilters();
-
-            if (zeroWasChecked) {
-                dataTable.ajax.reload();
-            }
+            resetStockFiltersToDefault(false, false);
         });
 
         updateFilterCount();
+
+        window.addEventListener('pageshow', function () {
+            resetStockFiltersToDefault(true, true);
+            setTimeout(function () {
+                resetStockFiltersToDefault(true, true);
+            }, 50);
+        });
 
         // Layer 1: Expand/Collapse Company Breakdown for a Product
         $('#report-datatable tbody').on('click', '.btn-expand-row', function (e) {

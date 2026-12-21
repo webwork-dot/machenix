@@ -126,14 +126,14 @@
 					<th class="text-end">PO Qty</th>
 					<th class="text-end">Priority Qty</th>
 					<th class="text-end">Loading Qty</th>
-					<th class="text-end">Actual Cost Per Pc with Exp</th>
-					<th class="text-end">Actual Cost with Exp</th>
-					<th class="text-end">Actual Cost Per Pc Net Amt</th>
-					<th class="text-end">Actual Cost Net Amt</th>
-					<th class="text-end">Official Cost Per Pc with Exp</th>
-					<th class="text-end">Official Cost with Exp</th>
-					<th class="text-end">Official Cost Per Pc Net Amt</th>
-					<th class="text-end">Official Cost Net Amt</th>
+					<th class="text-end">Actual Cst Per Pc with Exp</th>
+					<th class="text-end">Actual Cst with Exp</th>
+					<th class="text-end">Actual Cst Per Pc Net Amt</th>
+					<th class="text-end">Actual Cst Net Amt</th>
+					<th class="text-end">Official Cst Per Pc with Exp</th>
+					<th class="text-end">Official Cst with Exp</th>
+					<th class="text-end">Official Cst Per Pc Net Amt</th>
+					<th class="text-end">Official Cst Net Amt</th>
 					<th class="text-center">Actions</th>
                   </tr>
                </thead>

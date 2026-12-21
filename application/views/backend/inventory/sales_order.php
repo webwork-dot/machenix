@@ -53,8 +53,12 @@
         align-items: center;
         white-space: nowrap;
     }
+    .so-table-title-row .stock-pill-nav {
+        margin-left: auto;
+    }
 </style>
 
+<?php $so_show_status_filter = true; ?>
 <?php include('filter/sales_order_filter.php'); ?>
 	
 <div class="row" id="table-bordered">
@@ -62,6 +66,12 @@
 
    <div class="col-12">
       <div class="card" style="border-top-left-radius: 0;">
+         <?php
+            $so_can_scope = is_access('1030');
+            $so_scope = ($so_can_scope && isset($_GET['scope']) && $_GET['scope'] === 'all') ? 'all' : 'mine';
+            $so_mine_label = ($this->session->userdata('super_user_id') != 4 && is_access('911')) ? 'My Booking' : 'Company';
+            $so_mine_datatype = ($this->session->userdata('super_user_id') != 4 && is_access('911')) ? 1 : 0;
+         ?>
          <div class="card-body pb-0">
              <div class="d-flex align-items-center flex-wrap gap-1 so-table-title-row">
                    <h5 class="mb-0">
@@ -116,6 +126,16 @@
                             </button>
                         </div>
                     </div>
+                </div>
+                <?php } ?>
+                <?php if ($so_can_scope) { ?>
+                <div class="stock-pill-nav" id="so-scope-pills" role="tablist" aria-label="Sales Booking Scope">
+                    <button type="button" class="stock-pill-btn<?php echo $so_scope === 'mine' ? ' active' : ''; ?>" data-so-scope="mine" title="<?php echo htmlspecialchars($so_mine_label); ?>">
+                        <span class="pill-dot dot-all"></span> <?php echo htmlspecialchars($so_mine_label); ?>
+                    </button>
+                    <button type="button" class="stock-pill-btn<?php echo $so_scope === 'all' ? ' active' : ''; ?>" data-so-scope="all" title="Show all sales bookings">
+                        <span class="pill-dot dot-white"></span> All
+                    </button>
                 </div>
                 <?php } ?>
              </div>
@@ -187,7 +207,9 @@
                     data.delivery_date_range = '<?php echo (isset($_GET['delivery_date_range'])) ? $_GET['delivery_date_range']:'' ?>';
                     data.customer_id = '<?php echo (isset($_GET['customer_id'])) ? $_GET['customer_id']:'' ?>';	
                     data.status = 'pending';
-                    data.datatype = <?php echo is_access('910') ? '1' : '0'; ?>;
+                    data.datatype = <?php echo (int) $so_mine_datatype; ?>;
+                    data.scope = '<?php echo $so_scope; ?>';
+                    data.booking_status = $('#so-status-filter').length ? $('#so-status-filter').val() : 'all';
                 },
                 "beforeSend": function() {
                     $('.loader').show();
@@ -291,6 +313,10 @@
             applyColumnFilters();
         });
 
+        $('#so-status-filter').on('change', function() {
+            dataTable.ajax.reload();
+        });
+
         $('#btn-reset-col-filters').on('click', function(e) {
             e.preventDefault();
             e.stopPropagation();
@@ -302,6 +328,19 @@
         });
 
         updateFilterCount();
+
+        <?php if (!empty($so_can_scope)) { ?>
+        $(document).on('click', '#so-scope-pills .stock-pill-btn', function () {
+            var scope = $(this).attr('data-so-scope');
+            var currentScope = '<?php echo $so_scope; ?>';
+            if (!scope || scope === currentScope) {
+                return;
+            }
+            var url = new URL(window.location.href);
+            url.searchParams.set('scope', scope);
+            window.location.href = url.toString();
+        });
+        <?php } ?>
     });
 
     function cancelSalesOrder(id) {

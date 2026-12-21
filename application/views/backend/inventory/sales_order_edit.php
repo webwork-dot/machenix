@@ -864,13 +864,8 @@ function appendRequirement() {
       var qty = Number($('#quantity_' + index).val()) || 0;
       var amount = Number($('#master_amount_' + index).val()) || 0;
       var bill_amt_el = $('#bill_amount_' + index);
-      var is_manual = bill_amt_el.attr('data-manual') === 'true';
       
       var total_amount = qty * amount;
-
-      if (!is_manual && activeId !== 'bill_amount_' + index) {
-          bill_amt_el.val(cleanNum(amount));
-      }
 
       var bill_amt = Number(bill_amt_el.val()) || 0;
       var gst_per = Number($('#gst_' + index).val()) || 0;
@@ -1000,9 +995,8 @@ function appendRequirement() {
               $('#available_' + index).val(res.quantity);
               $('#gst_' + index).val(res.tax ? parseFloat(res.tax) : 0);
               $('#master_amount_' + index).val(res.rate);
-              $('#bill_amount_' + index).attr('data-manual', 'false');
-              
-              $('#bill_amount_' + index).val(res.rate); // Bill Amt is per-unit and defaults to Amount
+              $('#bill_amount_' + index).attr('data-manual', 'true');
+              $('#bill_amount_' + index).val(res.off_sale_price != null ? res.off_sale_price : 0);
               calculate_amt(index);
           } else {
               alert(res.message);

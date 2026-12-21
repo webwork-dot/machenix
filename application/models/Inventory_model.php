@@ -9931,13 +9931,17 @@ class Inventory_model extends CI_Model
 		$warehouse_id = '';
 		$warehouse_join = "";
 		$warehouse_join_b = "";
+		$warehouse_join_s = "";
 		if (isset($_REQUEST['warehouse_id']) && $_REQUEST['warehouse_id'] != "" && $_REQUEST['warehouse_id'] != "All") {
 			$warehouse_id = $_REQUEST['warehouse_id'];
 			$warehouse_join = " AND i.warehouse_id = '$warehouse_id'";
 			$warehouse_join_b = " AND inv_b.warehouse_id = '$warehouse_id'";
+			$warehouse_join_s = " AND inv_s.warehouse_id = '$warehouse_id'";
 		}
 
 		$search_filter = "";
+		$inv_keyword_filter = "";
+		$keyword = "";
 		if (isset($filter_data['keywords']) && $filter_data['keywords'] != "") {
 			$keyword = $this->db->escape_str(trim($filter_data['keywords']));
 			$search_filter = " AND (
@@ -9946,6 +9950,14 @@ class Inventory_model extends CI_Model
 				OR cat.name LIKE '%" . $keyword . "%' 
 				OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND FIND_IN_SET(c.id, p.categories) > 0)
 				OR EXISTS (SELECT 1 FROM inventory inv_b WHERE inv_b.product_id = p.id AND inv_b.company_id = '$company_id' $warehouse_join_b AND inv_b.batch_no LIKE '%" . $keyword . "%')
+				OR EXISTS (SELECT 1 FROM inventory inv_s LEFT JOIN supplier sup ON sup.id = inv_s.supplier_id WHERE inv_s.product_id = p.id AND inv_s.company_id = '$company_id' $warehouse_join_s AND sup.name LIKE '%" . $keyword . "%')
+			)";
+			$inv_keyword_filter = " AND (
+				p.name LIKE '%" . $keyword . "%'
+				OR p.item_code LIKE '%" . $keyword . "%'
+				OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND (c.id = SUBSTRING_INDEX(p.categories, ',', 1) OR FIND_IN_SET(c.id, p.categories) > 0))
+				OR i.batch_no LIKE '%" . $keyword . "%'
+				OR EXISTS (SELECT 1 FROM supplier s WHERE s.id = i.supplier_id AND s.name LIKE '%" . $keyword . "%')
 			)";
 		}
 
@@ -9996,8 +10008,8 @@ class Inventory_model extends CI_Model
 					COALESCE(SUM(i.official_exp_per_pc * $cost_off_mult), 0) as official_cost_with_exp_total,
 					COALESCE(SUM(i.official_rate_rs * $cost_off_mult), 0) as official_cost_net_total
 				FROM raw_products p
-				LEFT JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join
 				LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+				LEFT JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join $inv_keyword_filter
 				WHERE p.is_deleted = '0' $search_filter
 				GROUP BY p.id 
 				ORDER BY COALESCE(MAX(cat.name), 'ZZZZ') ASC, COALESCE(MAX(cat.id), 999999999) ASC, p.name ASC, p.id ASC
@@ -10016,8 +10028,8 @@ class Inventory_model extends CI_Model
 				SELECT COUNT(*) as total FROM (
 					SELECT p.id 
 					FROM raw_products p
-					JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join
 					LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+					JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join $inv_keyword_filter
 					WHERE p.is_deleted = '0' $search_filter 
 					GROUP BY p.id 
 					$having_clause
@@ -10044,8 +10056,8 @@ class Inventory_model extends CI_Model
 					SUM(i.official_exp_per_pc * $cost_off_mult) as official_cost_with_exp_total,
 					SUM(i.official_rate_rs * $cost_off_mult) as official_cost_net_total
 				FROM raw_products p
-				JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join
 				LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+				JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join $inv_keyword_filter
 				WHERE p.is_deleted = '0' $search_filter 
 				GROUP BY p.id 
 				$having_clause
@@ -10099,6 +10111,23 @@ class Inventory_model extends CI_Model
 					} else {
 						$batch_where .= " AND quantity > 0";
 					}
+				}
+				if ($keyword != "") {
+					$batch_where .= " AND (
+						EXISTS (
+							SELECT 1 FROM raw_products p
+							LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+							WHERE p.id = '$product_id'
+							  AND (
+								p.name LIKE '%" . $keyword . "%'
+								OR p.item_code LIKE '%" . $keyword . "%'
+								OR cat.name LIKE '%" . $keyword . "%'
+								OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND FIND_IN_SET(c.id, p.categories) > 0)
+							  )
+						)
+						OR batch_no LIKE '%" . $keyword . "%'
+						OR EXISTS (SELECT 1 FROM supplier s WHERE s.id = inventory.supplier_id AND s.name LIKE '%" . $keyword . "%')
+					)";
 				}
 				$batches_query = $this->db->query("
 					SELECT 
@@ -11015,6 +11044,8 @@ class Inventory_model extends CI_Model
 		}
 
 		$search_filter = "";
+		$inv_keyword_filter = "";
+		$keyword = "";
 		if (isset($filter_data['keywords']) && $filter_data['keywords'] != "") {
 			$keyword = $this->db->escape_str(trim($filter_data['keywords']));
 			$search_filter = " AND (
@@ -11024,6 +11055,13 @@ class Inventory_model extends CI_Model
 				OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND FIND_IN_SET(c.id, p.categories) > 0)
 				OR EXISTS (SELECT 1 FROM inventory inv_b WHERE inv_b.product_id = p.id AND inv_b.company_id = '$company_id' $warehouse_join_b AND inv_b.batch_no LIKE '%" . $keyword . "%')
 				OR EXISTS (SELECT 1 FROM inventory inv_s LEFT JOIN supplier sup ON sup.id = inv_s.supplier_id WHERE inv_s.product_id = p.id AND inv_s.company_id = '$company_id' $warehouse_join_s AND sup.name LIKE '%" . $keyword . "%')
+			)";
+			$inv_keyword_filter = " AND (
+				p.name LIKE '%" . $keyword . "%'
+				OR p.item_code LIKE '%" . $keyword . "%'
+				OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND (c.id = SUBSTRING_INDEX(p.categories, ',', 1) OR FIND_IN_SET(c.id, p.categories) > 0))
+				OR i.batch_no LIKE '%" . $keyword . "%'
+				OR EXISTS (SELECT 1 FROM supplier s WHERE s.id = i.supplier_id AND s.name LIKE '%" . $keyword . "%')
 			)";
 		}
 
@@ -11066,7 +11104,7 @@ class Inventory_model extends CI_Model
 					SELECT p.id
 					FROM raw_products p
 					LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
-					LEFT JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join
+					LEFT JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join $inv_keyword_filter
 					$booked_join
 					WHERE p.is_deleted = '0' $search_filter
 					GROUP BY p.id
@@ -11096,8 +11134,8 @@ class Inventory_model extends CI_Model
 					COALESCE(SUM(i.official_rate_rs * $cost_off_mult), 0) as official_cost_net_total,
 					COALESCE(MAX(bk.booked_qty), 0) as booked_qty_sql
 				FROM raw_products p
-				LEFT JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join
 				LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+				LEFT JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join $inv_keyword_filter
 				$booked_join
 				WHERE p.is_deleted = '0' $search_filter
 				GROUP BY p.id
@@ -11117,8 +11155,8 @@ class Inventory_model extends CI_Model
 				SELECT COUNT(*) as total FROM (
 					SELECT p.id
 					FROM raw_products p
-					JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join
 					LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+					JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join $inv_keyword_filter
 					$booked_join
 					WHERE p.is_deleted = '0' $search_filter
 					GROUP BY p.id
@@ -11148,8 +11186,8 @@ class Inventory_model extends CI_Model
 					SUM(i.official_rate_rs * $cost_off_mult) as official_cost_net_total,
 					COALESCE(MAX(bk.booked_qty), 0) as booked_qty_sql
 				FROM raw_products p
-				JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join
 				LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+				JOIN inventory i ON p.id = i.product_id AND i.company_id = '$company_id' $warehouse_join $inv_keyword_filter
 				$booked_join
 				WHERE p.is_deleted = '0' $search_filter
 				GROUP BY p.id
@@ -11201,6 +11239,23 @@ class Inventory_model extends CI_Model
 					} else {
 						$batch_where .= " AND quantity > 0";
 					}
+				}
+				if ($keyword != "") {
+					$batch_where .= " AND (
+						EXISTS (
+							SELECT 1 FROM raw_products p
+							LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+							WHERE p.id = '$product_id'
+							  AND (
+								p.name LIKE '%" . $keyword . "%'
+								OR p.item_code LIKE '%" . $keyword . "%'
+								OR cat.name LIKE '%" . $keyword . "%'
+								OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND FIND_IN_SET(c.id, p.categories) > 0)
+							  )
+						)
+						OR batch_no LIKE '%" . $keyword . "%'
+						OR EXISTS (SELECT 1 FROM supplier s WHERE s.id = inventory.supplier_id AND s.name LIKE '%" . $keyword . "%')
+					)";
 				}
 				$batches_query = $this->db->query("
 					SELECT
@@ -12009,6 +12064,7 @@ class Inventory_model extends CI_Model
 			"quantity" => $item['total_qty'] ?? 0,
 			"tax" => $gst,
 			"rate" => $latest_price,
+			"off_sale_price" => (float) ($product['off_sale_price'] ?? 0),
 		);
 	}
 
@@ -19289,13 +19345,28 @@ class Inventory_model extends CI_Model
 		}
 
 		$company_id = $this->session->userdata('company_id');
-		if(isset($_REQUEST['datatype']) && $_REQUEST['datatype'] != 0 && $this->session->userdata('super_user_id') != 4) {
-			$keyword_filter .= " AND (so.added_by_id = '". $this->session->userdata('super_user_id') ."')";
-		} else {
-			$keyword_filter .= " AND (so.company_id = '$company_id')";
+		$scope = isset($_REQUEST['scope']) ? $_REQUEST['scope'] : 'mine';
+		$can_scope_all = ($this->session->userdata('super_user_id') == 4) || is_access('1030');
+		if (!($status == 'pending' && $scope === 'all' && $can_scope_all)) {
+			if(isset($_REQUEST['datatype']) && $_REQUEST['datatype'] != 0 && $this->session->userdata('super_user_id') != 4) {
+				$keyword_filter .= " AND (so.added_by_id = '". $this->session->userdata('super_user_id') ."')";
+			} else {
+				$keyword_filter .= " AND (so.company_id = '$company_id')";
+			}
 		}
 		$keyword_filter .= " AND (so.type != 'company')";
 		$keyword_filter .= " AND (so.is_cancelled = 0 OR so.is_cancelled IS NULL)";
+
+		if ($status == 'pending' && is_access('227')) {
+			$booking_status = isset($_REQUEST['booking_status']) ? $_REQUEST['booking_status'] : 'all';
+			if ($booking_status === 'intimation') {
+				$keyword_filter .= " AND (so.is_intimation = 1)";
+			} elseif ($booking_status === 'hold') {
+				$keyword_filter .= " AND (so.is_intimation = 0 AND so.order_type = 'hold')";
+			} elseif ($booking_status === 'pending') {
+				$keyword_filter .= " AND (so.is_intimation = 0 AND so.order_type NOT IN ('hold', 'excel'))";
+			}
+		}
 
 		if($status == 'pending' || $status == 'all') {
 			$total_count = $this->db->query("
@@ -19415,9 +19486,6 @@ class Inventory_model extends CI_Model
 						$add_intimation_url = "showLargeModal('" . base_url() . "modal/popup_inventory/sales_order_intimation_modal/" . $id . "/add', 'Add Intimation')";
 						$so_menu .= '<a href="javascript:void(0)" class="dropdown-item" onclick="' . $add_intimation_url . '"><i class="fa fa-bell" aria-hidden="true"></i> Add Intimation</a>';
 					}
-					if (is_access('236')) {
-						$so_menu .= '<a class="dropdown-item text-warning" href="javascript:void(0)" onclick="cancelSalesOrder(' . $id . ')"><i class="feather icon-x-circle" aria-hidden="true"></i> Cancel</a>';
-					}
 					if (is_access('237')) {
 						$so_menu .= '<a class="dropdown-item text-danger" href="javascript:void(0)" onclick="deleteSalesOrder(' . $id . ')"><i class="feather icon-trash-2" aria-hidden="true"></i> Delete</a>';
 					}
@@ -19434,9 +19502,6 @@ class Inventory_model extends CI_Model
 					}
 					if (is_access('250')) {
 						$so_menu .= '<a class="dropdown-item" href="' . base_url() . 'inventory/sales-order/edit-order/' . $id . '"><i class="fa fa-edit" aria-hidden="true"></i> Edit</a>';
-					}
-					if (is_access('251')) {
-						$so_menu .= '<a class="dropdown-item text-warning" href="javascript:void(0)" onclick="cancelSalesOrder(' . $id . ')"><i class="feather icon-x-circle" aria-hidden="true"></i> Cancel</a>';
 					}
 					if (is_access('252')) {
 						$so_menu .= '<a class="dropdown-item text-danger" href="javascript:void(0)" onclick="deleteSalesOrder(' . $id . ')"><i class="feather icon-trash-2" aria-hidden="true"></i> Delete</a>';
@@ -19698,7 +19763,7 @@ class Inventory_model extends CI_Model
 			foreach ($query->result_array() as $item) {
 				$id = $item['id'];
 
-				$view_intimation_url = "showLargeModal('" . base_url() . "modal/popup_inventory/sales_order_intimation_modal/" . $id . "/view_inbound', 'View Intimation')";
+				$view_intimation_url = "showLargeModal('" . base_url() . "modal/popup_inventory/sales_order_intimation_modal/" . $id . "/view', 'View Intimation')";
 				$action = '<div class="btn-group">
 					<button type="button" class="btn btn-md btn-outline-dark mj-action btn-rounded btn-icon " data-bs-toggle="dropdown" aria-expanded="false" style="height: 30px !important;">
 					<i class="mdi mdi-dots-vertical"></i></button>
@@ -31947,6 +32012,8 @@ public function get_sales_return_reports()
 		$filter_data['keywords'] = clean_and_escape($_REQUEST['search']['value'] ?? '');
 		$data = array();
 		$keyword_filter = "";
+		$inv_keyword_filter = "";
+		$keyword = "";
 
 		if (isset($filter_data['keywords']) && $filter_data['keywords'] != ""):
 			$keyword        = $this->db->escape_str(trim($filter_data['keywords']));
@@ -31956,6 +32023,14 @@ public function get_sales_return_reports()
 				OR cat.name LIKE '%" . $keyword . "%' 
 				OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND FIND_IN_SET(c.id, p.categories) > 0)
 				OR EXISTS (SELECT 1 FROM inventory inv_b WHERE inv_b.product_id = p.id AND inv_b.batch_no LIKE '%" . $keyword . "%')
+				OR EXISTS (SELECT 1 FROM inventory inv_s LEFT JOIN supplier sup ON sup.id = inv_s.supplier_id WHERE inv_s.product_id = p.id AND sup.name LIKE '%" . $keyword . "%')
+			)";
+			$inv_keyword_filter = " AND (
+				p.name LIKE '%" . $keyword . "%'
+				OR p.item_code LIKE '%" . $keyword . "%'
+				OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND (c.id = SUBSTRING_INDEX(p.categories, ',', 1) OR FIND_IN_SET(c.id, p.categories) > 0))
+				OR i.batch_no LIKE '%" . $keyword . "%'
+				OR EXISTS (SELECT 1 FROM supplier s WHERE s.id = i.supplier_id AND s.name LIKE '%" . $keyword . "%')
 			)";
 		endif;
 
@@ -32004,8 +32079,8 @@ public function get_sales_return_reports()
 					COALESCE(SUM(i.official_exp_per_pc * $cost_off_mult), 0) as official_cost_with_exp_total,
 					COALESCE(SUM(i.official_rate_rs * $cost_off_mult), 0) as official_cost_net_total
 				FROM raw_products p
-				LEFT JOIN inventory i ON p.id = i.product_id
 				LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+				LEFT JOIN inventory i ON p.id = i.product_id $inv_keyword_filter
 				WHERE p.is_deleted = '0' $keyword_filter
 				GROUP BY p.id 
 				ORDER BY COALESCE(MAX(cat.name), 'ZZZZ') ASC, COALESCE(MAX(cat.id), 999999999) ASC, p.name ASC, p.id ASC
@@ -32023,8 +32098,8 @@ public function get_sales_return_reports()
 				SELECT COUNT(*) as total FROM (
 					SELECT p.id 
 					FROM raw_products p
-					JOIN inventory i ON p.id = i.product_id
 					LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+					JOIN inventory i ON p.id = i.product_id $inv_keyword_filter
 					WHERE p.is_deleted = '0' $keyword_filter 
 					GROUP BY p.id 
 					$having_clause
@@ -32050,8 +32125,8 @@ public function get_sales_return_reports()
 					SUM(i.official_exp_per_pc * $cost_off_mult) as official_cost_with_exp_total,
 					SUM(i.official_rate_rs * $cost_off_mult) as official_cost_net_total
 				FROM raw_products p
-				JOIN inventory i ON p.id = i.product_id
 				LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+				JOIN inventory i ON p.id = i.product_id $inv_keyword_filter
 				WHERE p.is_deleted = '0' $keyword_filter 
 				GROUP BY p.id 
 				$having_clause
@@ -32097,6 +32172,23 @@ public function get_sales_return_reports()
 					} else {
 						$comp_where .= " AND i.quantity > 0";
 					}
+				}
+				if ($keyword != "") {
+					$comp_where .= " AND (
+						EXISTS (
+							SELECT 1 FROM raw_products p
+							LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+							WHERE p.id = '$product_id'
+							  AND (
+								p.name LIKE '%" . $keyword . "%'
+								OR p.item_code LIKE '%" . $keyword . "%'
+								OR cat.name LIKE '%" . $keyword . "%'
+								OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND FIND_IN_SET(c.id, p.categories) > 0)
+							  )
+						)
+						OR i.batch_no LIKE '%" . $keyword . "%'
+						OR EXISTS (SELECT 1 FROM supplier s WHERE s.id = i.supplier_id AND s.name LIKE '%" . $keyword . "%')
+					)";
 				}
 				$companies_query = $this->db->query("
 					SELECT 
@@ -32160,6 +32252,23 @@ public function get_sales_return_reports()
 							} else {
 								$b_where .= " AND quantity > 0";
 							}
+						}
+						if ($keyword != "") {
+							$b_where .= " AND (
+								EXISTS (
+									SELECT 1 FROM raw_products p
+									LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+									WHERE p.id = '$product_id'
+									  AND (
+										p.name LIKE '%" . $keyword . "%'
+										OR p.item_code LIKE '%" . $keyword . "%'
+										OR cat.name LIKE '%" . $keyword . "%'
+										OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND FIND_IN_SET(c.id, p.categories) > 0)
+									  )
+								)
+								OR batch_no LIKE '%" . $keyword . "%'
+								OR EXISTS (SELECT 1 FROM supplier s WHERE s.id = inventory.supplier_id AND s.name LIKE '%" . $keyword . "%')
+							)";
 						}
 						$batches_query = $this->db->query("
 							SELECT 
@@ -32393,6 +32502,8 @@ public function get_sales_return_reports()
 		$filter_data['keywords'] = clean_and_escape($_REQUEST['search']['value'] ?? '');
 		$data = array();
 		$keyword_filter = "";
+		$inv_keyword_filter = "";
+		$keyword = "";
 
 		if (isset($filter_data['keywords']) && $filter_data['keywords'] != ""):
 			$keyword        = $this->db->escape_str(trim($filter_data['keywords']));
@@ -32403,6 +32514,13 @@ public function get_sales_return_reports()
 				OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND FIND_IN_SET(c.id, p.categories) > 0)
 				OR EXISTS (SELECT 1 FROM inventory inv_b WHERE inv_b.product_id = p.id AND inv_b.batch_no LIKE '%" . $keyword . "%')
 				OR EXISTS (SELECT 1 FROM inventory inv_s LEFT JOIN supplier sup ON sup.id = inv_s.supplier_id WHERE inv_s.product_id = p.id AND sup.name LIKE '%" . $keyword . "%')
+			)";
+			$inv_keyword_filter = " AND (
+				p.name LIKE '%" . $keyword . "%'
+				OR p.item_code LIKE '%" . $keyword . "%'
+				OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND (c.id = SUBSTRING_INDEX(p.categories, ',', 1) OR FIND_IN_SET(c.id, p.categories) > 0))
+				OR i.batch_no LIKE '%" . $keyword . "%'
+				OR EXISTS (SELECT 1 FROM supplier s WHERE s.id = i.supplier_id AND s.name LIKE '%" . $keyword . "%')
 			)";
 		endif;
 
@@ -32444,7 +32562,7 @@ public function get_sales_return_reports()
 					SELECT p.id
 					FROM raw_products p
 					LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
-					LEFT JOIN inventory i ON p.id = i.product_id
+					LEFT JOIN inventory i ON p.id = i.product_id $inv_keyword_filter
 					$booked_join
 					WHERE p.is_deleted = '0' $keyword_filter
 					GROUP BY p.id
@@ -32473,8 +32591,8 @@ public function get_sales_return_reports()
 					COALESCE(SUM(i.official_rate_rs * $cost_off_mult), 0) as official_cost_net_total,
 					COALESCE(MAX(bk.booked_qty), 0) as booked_qty_sql
 				FROM raw_products p
-				LEFT JOIN inventory i ON p.id = i.product_id
 				LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+				LEFT JOIN inventory i ON p.id = i.product_id $inv_keyword_filter
 				$booked_join
 				WHERE p.is_deleted = '0' $keyword_filter
 				GROUP BY p.id 
@@ -32494,8 +32612,8 @@ public function get_sales_return_reports()
 				SELECT COUNT(*) as total FROM (
 					SELECT p.id 
 					FROM raw_products p
-					JOIN inventory i ON p.id = i.product_id
 					LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+					JOIN inventory i ON p.id = i.product_id $inv_keyword_filter
 					$booked_join
 					WHERE p.is_deleted = '0' $keyword_filter 
 					GROUP BY p.id 
@@ -32524,8 +32642,8 @@ public function get_sales_return_reports()
 					SUM(i.official_rate_rs * $cost_off_mult) as official_cost_net_total,
 					COALESCE(MAX(bk.booked_qty), 0) as booked_qty_sql
 				FROM raw_products p
-				JOIN inventory i ON p.id = i.product_id
 				LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+				JOIN inventory i ON p.id = i.product_id $inv_keyword_filter
 				$booked_join
 				WHERE p.is_deleted = '0' $keyword_filter 
 				GROUP BY p.id 
@@ -32574,6 +32692,23 @@ public function get_sales_return_reports()
 					} else {
 						$comp_where .= " AND i.quantity > 0";
 					}
+				}
+				if ($keyword != "") {
+					$comp_where .= " AND (
+						EXISTS (
+							SELECT 1 FROM raw_products p
+							LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+							WHERE p.id = '$product_id'
+							  AND (
+								p.name LIKE '%" . $keyword . "%'
+								OR p.item_code LIKE '%" . $keyword . "%'
+								OR cat.name LIKE '%" . $keyword . "%'
+								OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND FIND_IN_SET(c.id, p.categories) > 0)
+							  )
+						)
+						OR i.batch_no LIKE '%" . $keyword . "%'
+						OR EXISTS (SELECT 1 FROM supplier s WHERE s.id = i.supplier_id AND s.name LIKE '%" . $keyword . "%')
+					)";
 				}
 				$companies_query = $this->db->query("
 					SELECT 
@@ -32639,6 +32774,23 @@ public function get_sales_return_reports()
 							} else {
 								$b_where .= " AND quantity > 0";
 							}
+						}
+						if ($keyword != "") {
+							$b_where .= " AND (
+								EXISTS (
+									SELECT 1 FROM raw_products p
+									LEFT JOIN categories cat ON cat.id = SUBSTRING_INDEX(p.categories, ',', 1)
+									WHERE p.id = '$product_id'
+									  AND (
+										p.name LIKE '%" . $keyword . "%'
+										OR p.item_code LIKE '%" . $keyword . "%'
+										OR cat.name LIKE '%" . $keyword . "%'
+										OR EXISTS (SELECT 1 FROM categories c WHERE c.name LIKE '%" . $keyword . "%' AND FIND_IN_SET(c.id, p.categories) > 0)
+									  )
+								)
+								OR batch_no LIKE '%" . $keyword . "%'
+								OR EXISTS (SELECT 1 FROM supplier s WHERE s.id = inventory.supplier_id AND s.name LIKE '%" . $keyword . "%')
+							)";
 						}
 						$batches_query = $this->db->query("
 							SELECT 
