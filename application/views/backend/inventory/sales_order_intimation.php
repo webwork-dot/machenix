@@ -31,6 +31,9 @@
         min-width: 320px;
         max-width: 360px;
     }
+    .so-table-title-row .stock-pill-nav {
+        margin-left: auto;
+    }
 </style>
 
 <?php include('filter/sales_order_filter.php'); ?>
@@ -40,12 +43,17 @@
 
    <div class="col-12">
       <div class="card" style="border-top-left-radius: 0;">
+         <?php
+            $so_can_scope = is_access('1047');
+            $so_scope = ($so_can_scope && isset($_GET['scope']) && $_GET['scope'] === 'all') ? 'all' : 'mine';
+         ?>
          <div class="card-body pb-0">
              <div class="d-flex align-items-center flex-wrap gap-1 so-table-title-row">
                    <h5 class="mb-0">
                        <b>Total Intimation Sales Order <span id="total_count"> (0)</span></b>
 				  </h5>
 
+                <?php if (is_access('1032') || is_access('1033') || is_access('1038') || is_access('1042')) { ?>
                 <div class="dropdown stock-filter-dropdown ms-50">
                     <button class="btn-filter-dropdown dropdown-toggle" type="button" id="soFilterDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
                         <i class="feather icon-filter"></i>
@@ -58,26 +66,34 @@
                         </div>
                         <div class="filter-menu-body" id="column-filters-container">
                             <div class="filter-menu-label">Columns</div>
+                            <?php if (is_access('1032')) { ?>
                             <label class="filter-chip active" for="toggle-booking-date" title="Toggle Booking Date column">
                                 <input type="checkbox" id="toggle-booking-date" class="column-filter-checkbox" checked>
                                 <span class="chip-box"><i class="feather icon-check"></i></span>
                                 <span class="chip-text">Booking Date</span>
                             </label>
+                            <?php } ?>
+                            <?php if (is_access('1033')) { ?>
                             <label class="filter-chip active" for="toggle-delivery-date" title="Toggle Delivery Date column">
                                 <input type="checkbox" id="toggle-delivery-date" class="column-filter-checkbox" checked>
                                 <span class="chip-box"><i class="feather icon-check"></i></span>
                                 <span class="chip-text">Delivery Date</span>
                             </label>
+                            <?php } ?>
+                            <?php if (is_access('1038')) { ?>
                             <label class="filter-chip" for="toggle-warehouse" title="Toggle Warehouse column">
                                 <input type="checkbox" id="toggle-warehouse" class="column-filter-checkbox">
                                 <span class="chip-box"><i class="feather icon-check"></i></span>
                                 <span class="chip-text">Warehouse</span>
                             </label>
+                            <?php } ?>
+                            <?php if (is_access('1042')) { ?>
                             <label class="filter-chip active" for="toggle-sales-person" title="Toggle Sales Person column">
                                 <input type="checkbox" id="toggle-sales-person" class="column-filter-checkbox" checked>
                                 <span class="chip-box"><i class="feather icon-check"></i></span>
                                 <span class="chip-text">Sales Person</span>
                             </label>
+                            <?php } ?>
                         </div>
                         <div class="filter-menu-footer">
                             <button type="button" class="btn-reset-filters" id="btn-reset-col-filters" title="Reset column filters to default">
@@ -86,6 +102,17 @@
                         </div>
                     </div>
                 </div>
+                <?php } ?>
+                <?php if ($so_can_scope) { ?>
+                <div class="stock-pill-nav" id="so-intimation-scope-pills" role="tablist" aria-label="Intimation Scope">
+                    <button type="button" class="stock-pill-btn<?php echo $so_scope === 'mine' ? ' active' : ''; ?>" data-so-scope="mine" title="My Intimation">
+                        <span class="pill-dot dot-all"></span> My Intimation
+                    </button>
+                    <button type="button" class="stock-pill-btn<?php echo $so_scope === 'all' ? ' active' : ''; ?>" data-so-scope="all" title="Show all intimation orders">
+                        <span class="pill-dot dot-white"></span> All
+                    </button>
+                </div>
+                <?php } ?>
              </div>
          </div>
         <div class="card-datatable d-report mb-2">
@@ -93,19 +120,21 @@
                <thead>
                   <tr>
 					<th>#</th>
-					<th>Booking Date</th>
-					<th>Delivery Date</th>
-					<th>Booking Days</th>
-					<th>Company</th>
-					<th>Customer Name</th>
-					<th>Order No</th>
-					<th>Warehouse</th>
-					<th>Tot Qty</th>
-					<th>Tot Product</th>
-					<th>Tot Amt</th>
-					<th>Sales Person</th>
-					<th>Status</th>
-					<th>Actions</th>
+					<?php if (is_access('1032')) { ?><th>Booking Date</th><?php } ?>
+					<?php if (is_access('1033')) { ?><th>Delivery Date</th><?php } ?>
+					<?php if (is_access('1034')) { ?><th>Booking Days</th><?php } ?>
+					<?php if (is_access('1035')) { ?><th>Company</th><?php } ?>
+					<?php if (is_access('1036')) { ?><th>Customer Name</th><?php } ?>
+					<?php if (is_access('1037')) { ?><th>Order No</th><?php } ?>
+					<?php if (is_access('1038')) { ?><th>Warehouse</th><?php } ?>
+					<?php if (is_access('1046')) { ?><th>Total Qty</th><?php } ?>
+					<?php if (is_access('1039')) { ?><th>Intimation Quantity</th><?php } ?>
+					<?php if (is_access('1040')) { ?><th>Tot Product</th><?php } ?>
+					<?php if (is_access('1041')) { ?><th>Tot Amt</th><?php } ?>
+					<?php if (is_access('1042')) { ?><th>Sales Person</th><?php } ?>
+					<?php if (is_access('1043')) { ?><th>Status</th><?php } ?>
+					<?php if (is_access('1044')) { ?><th>Remark</th><?php } ?>
+					<?php if (is_access('1045')) { ?><th>Actions</th><?php } ?>
                   </tr>
                </thead>
             </table>
@@ -141,6 +170,7 @@
                     data.date_range = '<?php echo (isset($_GET['date_range'])) ? $_GET['date_range']:'' ?>';	
                     data.delivery_date_range = '<?php echo (isset($_GET['delivery_date_range'])) ? $_GET['delivery_date_range']:'' ?>';
                     data.customer_id = '<?php echo (isset($_GET['customer_id'])) ? $_GET['customer_id']:'' ?>';	
+                    data.scope = '<?php echo $so_scope; ?>';	
                 },
                 "beforeSend": function() {
                     $('.loader').show();
@@ -152,19 +182,21 @@
                      
             "columns": [
                 { "data": "sr_no", "className": "text-center" },
-                { "data": "booking_date", "className": "text-center" },
-                { "data": "delivery_date", "className": "text-center" },
-                { "data": "booking_days", "className": "text-center" },
-                { "data": "company_name" },
-                { "data": "customer_name" },
-                { "data": "order_no" },
-                { "data": "warehouse_name", "visible": false },
-                { "data": "qty", "className": "text-center" },
-                { "data": "total_pro", "className": "text-center" },
-                { "data": "grand_total", "className": "text-center" },
-                { "data": "sales_person" },
-                { "data": "status", "className": "text-center" },
-                { "data": "action" }
+                <?php if (is_access('1032')) { ?>{ "data": "booking_date", "className": "text-center" },<?php } ?>
+                <?php if (is_access('1033')) { ?>{ "data": "delivery_date", "className": "text-center" },<?php } ?>
+                <?php if (is_access('1034')) { ?>{ "data": "booking_days", "className": "text-center" },<?php } ?>
+                <?php if (is_access('1035')) { ?>{ "data": "company_name" },<?php } ?>
+                <?php if (is_access('1036')) { ?>{ "data": "customer_name" },<?php } ?>
+                <?php if (is_access('1037')) { ?>{ "data": "order_no" },<?php } ?>
+                <?php if (is_access('1038')) { ?>{ "data": "warehouse_name", "visible": false },<?php } ?>
+                <?php if (is_access('1046')) { ?>{ "data": "total_qty", "className": "text-center" },<?php } ?>
+                <?php if (is_access('1039')) { ?>{ "data": "qty", "className": "text-center" },<?php } ?>
+                <?php if (is_access('1040')) { ?>{ "data": "total_pro", "className": "text-center" },<?php } ?>
+                <?php if (is_access('1041')) { ?>{ "data": "grand_total", "className": "text-center" },<?php } ?>
+                <?php if (is_access('1042')) { ?>{ "data": "sales_person" },<?php } ?>
+                <?php if (is_access('1043')) { ?>{ "data": "status", "className": "text-center" },<?php } ?>
+                <?php if (is_access('1044')) { ?>{ "data": "remark" },<?php } ?>
+                <?php if (is_access('1045')) { ?>{ "data": "action" },<?php } ?>
              ],
             
              "buttons": [], 
@@ -184,17 +216,33 @@
             $(".loader").fadeOut("slow"); 
         });
 
-        var col_booking = 1;
-        var col_delivery = 2;
-        var col_warehouse = 7;
-        var col_sales = 11;
+        <?php
+            $ci = 0;
+            $col_booking = $col_delivery = $col_warehouse = $col_sales = 0;
+            if (is_access('1032')) { $ci++; $col_booking = $ci; }
+            if (is_access('1033')) { $ci++; $col_delivery = $ci; }
+            if (is_access('1034')) { $ci++; }
+            if (is_access('1035')) { $ci++; }
+            if (is_access('1036')) { $ci++; }
+            if (is_access('1037')) { $ci++; }
+            if (is_access('1038')) { $ci++; $col_warehouse = $ci; }
+            if (is_access('1046')) { $ci++; }
+            if (is_access('1039')) { $ci++; }
+            if (is_access('1040')) { $ci++; }
+            if (is_access('1041')) { $ci++; }
+            if (is_access('1042')) { $ci++; $col_sales = $ci; }
+        ?>
+        var col_booking = <?php echo (int) $col_booking; ?>;
+        var col_delivery = <?php echo (int) $col_delivery; ?>;
+        var col_warehouse = <?php echo (int) $col_warehouse; ?>;
+        var col_sales = <?php echo (int) $col_sales; ?>;
 
         function updateFilterCount() {
             var defaults = {
-                'toggle-booking-date': true,
-                'toggle-delivery-date': true,
-                'toggle-warehouse': false,
-                'toggle-sales-person': true
+                <?php if (is_access('1032')) { ?>'toggle-booking-date': true,<?php } ?>
+                <?php if (is_access('1033')) { ?>'toggle-delivery-date': true,<?php } ?>
+                <?php if (is_access('1038')) { ?>'toggle-warehouse': false,<?php } ?>
+                <?php if (is_access('1042')) { ?>'toggle-sales-person': true<?php } ?>
             };
             var count = 0;
             $.each(defaults, function (id, defaultOn) {
@@ -208,10 +256,10 @@
         }
 
         function applyColumnFilters() {
-            dataTable.column(col_booking).visible($('#toggle-booking-date').is(':checked'), false);
-            dataTable.column(col_delivery).visible($('#toggle-delivery-date').is(':checked'), false);
-            dataTable.column(col_warehouse).visible($('#toggle-warehouse').is(':checked'), false);
-            dataTable.column(col_sales).visible($('#toggle-sales-person').is(':checked'), false);
+            <?php if (is_access('1032')) { ?>dataTable.column(col_booking).visible($('#toggle-booking-date').is(':checked'), false);<?php } ?>
+            <?php if (is_access('1033')) { ?>dataTable.column(col_delivery).visible($('#toggle-delivery-date').is(':checked'), false);<?php } ?>
+            <?php if (is_access('1038')) { ?>dataTable.column(col_warehouse).visible($('#toggle-warehouse').is(':checked'), false);<?php } ?>
+            <?php if (is_access('1042')) { ?>dataTable.column(col_sales).visible($('#toggle-sales-person').is(':checked'), false);<?php } ?>
             dataTable.columns.adjust();
             updateFilterCount();
         }
@@ -225,13 +273,26 @@
         $('#btn-reset-col-filters').on('click', function(e) {
             e.preventDefault();
             e.stopPropagation();
-            $('#toggle-booking-date').prop('checked', true).closest('.filter-chip').addClass('active');
-            $('#toggle-delivery-date').prop('checked', true).closest('.filter-chip').addClass('active');
-            $('#toggle-warehouse').prop('checked', false).closest('.filter-chip').removeClass('active');
-            $('#toggle-sales-person').prop('checked', true).closest('.filter-chip').addClass('active');
+            <?php if (is_access('1032')) { ?>$('#toggle-booking-date').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+            <?php if (is_access('1033')) { ?>$('#toggle-delivery-date').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
+            <?php if (is_access('1038')) { ?>$('#toggle-warehouse').prop('checked', false).closest('.filter-chip').removeClass('active');<?php } ?>
+            <?php if (is_access('1042')) { ?>$('#toggle-sales-person').prop('checked', true).closest('.filter-chip').addClass('active');<?php } ?>
             applyColumnFilters();
         });
 
         updateFilterCount();
+
+        <?php if (!empty($so_can_scope)) { ?>
+        $(document).on('click', '#so-intimation-scope-pills .stock-pill-btn', function () {
+            var scope = $(this).attr('data-so-scope');
+            var currentScope = '<?php echo $so_scope; ?>';
+            if (!scope || scope === currentScope) {
+                return;
+            }
+            var url = new URL(window.location.href);
+            url.searchParams.set('scope', scope);
+            window.location.href = url.toString();
+        });
+        <?php } ?>
     });
 </script>

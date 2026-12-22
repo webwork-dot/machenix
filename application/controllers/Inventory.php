@@ -4430,6 +4430,8 @@ class Inventory extends CI_Controller
     {
         if ($this->session->userdata('inventory_login') != true) {
             redirect(site_url('login'), 'refresh');
+        } else if (!is_access('1031')) {
+            redirect(site_url('inventory/sales-order'), 'refresh');
         } else {
             $this->session->set_userdata('previous_url', currentUrl());
             $page_data['navigation']  = 'sales_order';
@@ -5043,6 +5045,15 @@ class Inventory extends CI_Controller
             redirect(site_url('login'), 'refresh');
         }
         if ($this->input->is_ajax_request()) {
+            if (!is_access('1031')) {
+                echo json_encode(array(
+                    'draw' => intval($this->input->post('draw')),
+                    'recordsTotal' => 0,
+                    'recordsFiltered' => 0,
+                    'data' => array()
+                ));
+                return;
+            }
             $this->inventory_model->get_sales_order_intimation();
         }
     }

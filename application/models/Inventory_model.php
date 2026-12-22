@@ -19638,7 +19638,17 @@ class Inventory_model extends CI_Model
 
 	public function get_sales_order_intimation()
 	{
-		$params['draw'] = $_REQUEST['draw'];
+		$params['draw'] = isset($_REQUEST['draw']) ? $_REQUEST['draw'] : 1;
+		if (!is_access('1031')) {
+			echo json_encode(array(
+				"draw" => intval($params['draw']),
+				"recordsTotal" => 0,
+				"recordsFiltered" => 0,
+				"data" => array()
+			));
+			return;
+		}
+
 		$start = $_REQUEST['start'];
 		$length = $_REQUEST['length'];
 
@@ -19691,7 +19701,12 @@ class Inventory_model extends CI_Model
 		}
 
 		$company_id = (int) $this->session->userdata('company_id');
-		$keyword_filter .= " AND (so.company_id <> '$company_id')";
+		$scope = isset($_REQUEST['scope']) ? $_REQUEST['scope'] : 'mine';
+		$can_scope_all = ($this->session->userdata('super_user_id') == 4) || is_access('1047');
+		$scope_all = ($scope === 'all' && $can_scope_all);
+		if (!$scope_all) {
+			$keyword_filter .= " AND (so.company_id <> '$company_id')";
+		}
 		$keyword_filter .= " AND (so.is_intimation = 1)";
 		$keyword_filter .= " AND (so.type != 'company')";
 		$keyword_filter .= " AND (so.is_cancelled = 0 OR so.is_cancelled IS NULL)";
@@ -19734,12 +19749,13 @@ class Inventory_model extends CI_Model
 					)
 			)
 		";
+		$scope_batch_filter = $scope_all ? '' : "AND $session_batch_exists";
 
 		$total_count = $this->db->query("
 			SELECT so.id
 			FROM sales_order AS so
 			WHERE (so.is_deleted = '0')
-				AND $session_batch_exists
+				$scope_batch_filter
 				$keyword_filter
 			ORDER BY so.date DESC
 		")->num_rows();
@@ -19748,12 +19764,12 @@ class Inventory_model extends CI_Model
 			SELECT
 				so.id, so.order_type, so.order_no, so.refrence_no, so.is_generated, so.is_approved, so.is_intimation,
 				so.date, so.expected_date, so.customer_id, so.customer_name, so.warehouse_name, so.grand_total,
-				so.company_name, so.remark, so.invoice_no, so.invoice_date, so.added_by_name, so.sale_person_id,
+				so.company_name, so.remark, so.intimation_remark, so.invoice_no, so.invoice_date, so.added_by_name, so.sale_person_id,
 				TRIM(CONCAT(IFNULL(su.first_name, ''), ' ', IFNULL(su.last_name, ''))) AS sales_person_name
 			FROM sales_order AS so
 			LEFT JOIN sys_users AS su ON su.id = so.sale_person_id
 			WHERE (so.is_deleted = '0')
-				AND $session_batch_exists
+				$scope_batch_filter
 				$keyword_filter
 			ORDER BY so.date DESC
 			LIMIT $start, $length
@@ -19763,83 +19779,105 @@ class Inventory_model extends CI_Model
 			foreach ($query->result_array() as $item) {
 				$id = $item['id'];
 
-				$view_intimation_url = "showLargeModal('" . base_url() . "modal/popup_inventory/sales_order_intimation_modal/" . $id . "/view', 'View Intimation')";
-				$action = '<div class="btn-group">
-					<button type="button" class="btn btn-md btn-outline-dark mj-action btn-rounded btn-icon " data-bs-toggle="dropdown" aria-expanded="false" style="height: 30px !important;">
-					<i class="mdi mdi-dots-vertical"></i></button>
-					<div class="dropdown-menu">
-						<a href="javascript:void(0)" class="dropdown-item" onclick="' . $view_intimation_url . '"><i class="fa fa-eye" aria-hidden="true"></i> View</a>
-					</div>
-				</div>';
+				$action = '-';
+				if (is_access('1045')) {
+					$view_intimation_url = "showLargeModal('" . base_url() . "modal/popup_inventory/sales_order_intimation_modal/" . $id . "/view', 'View Intimation')";
+					$action = '<a href="javascript:void(0)" data-toggle="tooltip" data-bs-placement="top" title="View" onclick="' . $view_intimation_url . '"><button type="button" class="btn mr-1 mb-1 icon-btn-edit"><i class="fa fa-eye" aria-hidden="true"></i></button></a>';
+				}
 
-				$qty_row = $this->db->query("
-					SELECT COALESCE(SUM(soip.quantity), 0) AS qty
-					FROM sales_order_intimation_products soip
-					WHERE soip.sales_order_id = ?
-						AND soip.is_deleted = 0
-						AND (
-							(
-								soip.batch_type = 'inventory'
-								AND EXISTS (
-									SELECT 1 FROM inventory i
-									WHERE i.id = soip.batch_id AND i.company_id = ?
+				if ($scope_all) {
+					$qty_row = $this->db->query("
+						SELECT COALESCE(SUM(soip.quantity), 0) AS qty
+						FROM sales_order_intimation_products soip
+						WHERE soip.sales_order_id = ?
+							AND soip.is_deleted = 0
+					", array($id))->row_array();
+				} else {
+					$qty_row = $this->db->query("
+						SELECT COALESCE(SUM(soip.quantity), 0) AS qty
+						FROM sales_order_intimation_products soip
+						WHERE soip.sales_order_id = ?
+							AND soip.is_deleted = 0
+							AND (
+								(
+									soip.batch_type = 'inventory'
+									AND EXISTS (
+										SELECT 1 FROM inventory i
+										WHERE i.id = soip.batch_id AND i.company_id = ?
+									)
+								)
+								OR (
+									soip.batch_type = 'po'
+									AND EXISTS (
+										SELECT 1
+										FROM purchase_order_product pop
+										INNER JOIN purchase_order po ON po.id = pop.parent_id
+										WHERE pop.id = soip.batch_id AND po.company_id = ?
+									)
+								)
+								OR (
+									soip.batch_type = 'loading'
+									AND EXISTS (
+										SELECT 1
+										FROM loading_po_product lpp
+										INNER JOIN purchase_order po ON po.id = lpp.parent_id
+										WHERE lpp.id = soip.batch_id AND po.company_id = ?
+									)
 								)
 							)
-							OR (
-								soip.batch_type = 'po'
-								AND EXISTS (
-									SELECT 1
-									FROM purchase_order_product pop
-									INNER JOIN purchase_order po ON po.id = pop.parent_id
-									WHERE pop.id = soip.batch_id AND po.company_id = ?
-								)
-							)
-							OR (
-								soip.batch_type = 'loading'
-								AND EXISTS (
-									SELECT 1
-									FROM loading_po_product lpp
-									INNER JOIN purchase_order po ON po.id = lpp.parent_id
-									WHERE lpp.id = soip.batch_id AND po.company_id = ?
-								)
-							)
-						)
-				", array($id, $company_id, $company_id, $company_id))->row_array();
+					", array($id, $company_id, $company_id, $company_id))->row_array();
+				}
 				$qty = (int) ($qty_row['qty'] ?? 0);
 
-				$total_pro = $this->db->query("
-					SELECT COUNT(DISTINCT soip.order_product_id) AS cnt
-					FROM sales_order_intimation_products soip
-					WHERE soip.sales_order_id = ?
-						AND soip.is_deleted = 0
-						AND (
-							(
-								soip.batch_type = 'inventory'
-								AND EXISTS (
-									SELECT 1 FROM inventory i
-									WHERE i.id = soip.batch_id AND i.company_id = ?
+				$total_qty_row = $this->db->query("
+					SELECT COALESCE(SUM(qty), 0) AS total_qty
+					FROM sales_order_product
+					WHERE order_id = ?
+				", array($id))->row_array();
+				$total_qty = (int) ($total_qty_row['total_qty'] ?? 0);
+
+				if ($scope_all) {
+					$total_pro = $this->db->query("
+						SELECT COUNT(DISTINCT soip.order_product_id) AS cnt
+						FROM sales_order_intimation_products soip
+						WHERE soip.sales_order_id = ?
+							AND soip.is_deleted = 0
+					", array($id))->row_array();
+				} else {
+					$total_pro = $this->db->query("
+						SELECT COUNT(DISTINCT soip.order_product_id) AS cnt
+						FROM sales_order_intimation_products soip
+						WHERE soip.sales_order_id = ?
+							AND soip.is_deleted = 0
+							AND (
+								(
+									soip.batch_type = 'inventory'
+									AND EXISTS (
+										SELECT 1 FROM inventory i
+										WHERE i.id = soip.batch_id AND i.company_id = ?
+									)
+								)
+								OR (
+									soip.batch_type = 'po'
+									AND EXISTS (
+										SELECT 1
+										FROM purchase_order_product pop
+										INNER JOIN purchase_order po ON po.id = pop.parent_id
+										WHERE pop.id = soip.batch_id AND po.company_id = ?
+									)
+								)
+								OR (
+									soip.batch_type = 'loading'
+									AND EXISTS (
+										SELECT 1
+										FROM loading_po_product lpp
+										INNER JOIN purchase_order po ON po.id = lpp.parent_id
+										WHERE lpp.id = soip.batch_id AND po.company_id = ?
+									)
 								)
 							)
-							OR (
-								soip.batch_type = 'po'
-								AND EXISTS (
-									SELECT 1
-									FROM purchase_order_product pop
-									INNER JOIN purchase_order po ON po.id = pop.parent_id
-									WHERE pop.id = soip.batch_id AND po.company_id = ?
-								)
-							)
-							OR (
-								soip.batch_type = 'loading'
-								AND EXISTS (
-									SELECT 1
-									FROM loading_po_product lpp
-									INNER JOIN purchase_order po ON po.id = lpp.parent_id
-									WHERE lpp.id = soip.batch_id AND po.company_id = ?
-								)
-							)
-						)
-				", array($id, $company_id, $company_id, $company_id))->row_array();
+					", array($id, $company_id, $company_id, $company_id))->row_array();
+				}
 				$total_pro = (int) ($total_pro['cnt'] ?? 0);
 
 				$booking_date = (!empty($item['date']) && $item['date'] != '0000-00-00') ? date('d M, Y', strtotime($item['date'])) : '-';
@@ -19856,7 +19894,15 @@ class Inventory_model extends CI_Model
 					$sales_person = '-';
 				}
 
-				$status_label = '<span class="badge badge-light-success">Intimation Added</span>';
+				$remaining_qty = $total_qty - $qty;
+				if (!empty($item['is_approved'])) {
+					$status_label = '<span class="badge badge-light-success">Order Placed</span>';
+				} else {
+					$status_label = '<span class="badge badge-light-warning">Pending</span>';
+				}
+				if ($remaining_qty > 0) {
+					$status_label .= '<div>Remaining: ' . $remaining_qty . '</div>';
+				}
 
 				$data[] = array(
 					"sr_no" => ++$start,
@@ -19874,8 +19920,9 @@ class Inventory_model extends CI_Model
 					"sales_person" => $sales_person,
 					"status" => $status_label,
 					"total_pro" => $total_pro,
+					"total_qty" => $total_qty,
 					"qty" => $qty,
-					"remark" => $item['remark'],
+					"remark" => (isset($item['intimation_remark']) && trim($item['intimation_remark']) !== '') ? htmlspecialchars($item['intimation_remark']) : '-',
 					"invoice_no" => $item['invoice_no'],
 					"invoice_date" => ($item['invoice_date'] != '0000-00-00' && $item['invoice_date'] != null) ? date('d M, Y', strtotime($item['invoice_date'])) : '-',
 					"added_by" => ($item['added_by_name'] != '' && $item['added_by_name'] != null) ? $item['added_by_name'] : '-',

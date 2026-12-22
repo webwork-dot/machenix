@@ -81,6 +81,22 @@ foreach ($existing_rows as $row) {
 	$existing_by_product[$op_id][] = $row;
 }
 
+$show_deducted_batches = ($is_view && !empty($sales_order['is_approved']));
+$deducted_by_product = array();
+if ($show_deducted_batches) {
+	$deducted_rows = $this->db->query(
+		"SELECT * FROM sales_order_product_batch WHERE order_id = ? ORDER BY id ASC",
+		array($sales_order_id)
+	)->result_array();
+	foreach ($deducted_rows as $row) {
+		$op_id = (int) $row['order_product_id'];
+		if (!isset($deducted_by_product[$op_id])) {
+			$deducted_by_product[$op_id] = array();
+		}
+		$deducted_by_product[$op_id][] = $row;
+	}
+}
+
 $stock_by_product = array();
 $product_ids = array();
 foreach ($products as $product) {
@@ -276,6 +292,27 @@ function intimation_batch_row_html($p_index, $batch, $is_view, $warehouse_name =
 .intimation-modal .empty-batches {
 	font-size: 12px; color: #94a3b8; padding: 4px 0 2px;
 }
+.intimation-modal .batch-section-label {
+	font-size: 11px; font-weight: 600; color: #64748b;
+	text-transform: uppercase; letter-spacing: .03em;
+	margin: 2px 0 6px;
+}
+.intimation-modal .deducted-batches {
+	margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e2e8f0;
+}
+.intimation-modal .deducted-batch-row {
+	display: grid;
+	grid-template-columns: minmax(180px, 1.4fr) auto;
+	gap: 8px; align-items: center;
+	padding: 6px 8px; margin-bottom: 6px;
+	background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+}
+.intimation-modal .deducted-batch-no { font-weight: 600; color: #0f172a; }
+.intimation-modal .deducted-qty {
+	display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end;
+	font-size: 12px; color: #475569;
+}
+.intimation-modal .deducted-qty strong { color: #0f172a; }
 .intimation-modal .intimation-batch-row + .intimation-batch-row { margin-top: 6px; }
 .intimation-modal .intimation-batch-grid {
 	display: grid;
@@ -300,6 +337,8 @@ function intimation_batch_row_html($p_index, $batch, $is_view, $warehouse_name =
 	.intimation-modal .im-top { grid-template-columns: 1fr; }
 	.intimation-modal .intimation-batch-grid { grid-template-columns: 1fr; }
 	.intimation-modal .ibg-action { justify-content: flex-start; }
+	.intimation-modal .deducted-batch-row { grid-template-columns: 1fr; }
+	.intimation-modal .deducted-qty { justify-content: flex-start; }
 }
 </style>
 
@@ -355,6 +394,9 @@ function intimation_batch_row_html($p_index, $batch, $is_view, $warehouse_name =
 					</div>
 				</div>
 				<div class="product-body">
+					<?php if ($show_deducted_batches) { ?>
+						<div class="batch-section-label">Intimation Batches</div>
+					<?php } ?>
 					<div class="intimation-batch-body" id="intimation_batch_body_<?php echo $p_index; ?>">
 						<?php
 						if (!empty($existing)) {
@@ -368,6 +410,31 @@ function intimation_batch_row_html($p_index, $batch, $is_view, $warehouse_name =
 					<div class="empty-batches <?php echo !empty($existing) ? 'd-none' : ''; ?>" id="empty_batches_<?php echo $p_index; ?>">
 						No batches added<?php echo $is_view ? '' : ' — optional'; ?>.
 					</div>
+					<?php if ($show_deducted_batches) {
+						$deducted = isset($deducted_by_product[$op_id]) ? $deducted_by_product[$op_id] : array();
+					?>
+					<div class="deducted-batches">
+						<div class="batch-section-label">Deducted Batches</div>
+						<?php if (empty($deducted)) { ?>
+							<div class="empty-batches">No deducted batches</div>
+						<?php } else { ?>
+							<?php foreach ($deducted as $dbatch) {
+								$d_white = (int) $dbatch['white_qty'];
+								$d_black = (int) $dbatch['black_qty'];
+								$d_total = $d_white + $d_black;
+							?>
+							<div class="deducted-batch-row">
+								<div class="deducted-batch-no"><?php echo htmlspecialchars($dbatch['batch_no'], ENT_QUOTES, 'UTF-8'); ?></div>
+								<div class="deducted-qty">
+									<span>White <strong><?php echo $d_white; ?></strong></span>
+									<span>Black <strong><?php echo $d_black; ?></strong></span>
+									<span>Total <strong><?php echo $d_total; ?></strong></span>
+								</div>
+							</div>
+							<?php } ?>
+						<?php } ?>
+					</div>
+					<?php } ?>
 				</div>
 			</div>
 			<?php } ?>
