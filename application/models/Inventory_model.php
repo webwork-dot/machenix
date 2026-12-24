@@ -15028,8 +15028,9 @@ class Inventory_model extends CI_Model
 		}
 
 		$total_count = $this->db->query("SELECT id FROM customer WHERE (is_deleted='0') $keyword_filter ORDER BY id ASC")->num_rows();
-		$query = $this->db->query("SELECT id, company_name, gst_name, gst_no, city_name, state_name, pincode, added_by_id, added_by_name, added_by_user_id, is_distributor, is_company_customer, owner_name, owner_mobile, owner_whatsapp, owner_email, status, status_date, status_label, move_date, is_move, type,
+		$query = $this->db->query("SELECT id, company_name, gst_name, gst_no, city_name, state_name, pincode, added_by_id, added_by_name, added_by_user_id, shared_id, is_distributor, is_company_customer, owner_name, owner_mobile, owner_whatsapp, owner_email, status, status_date, status_label, move_date, is_move, type,
 			(SELECT first_name FROM sys_users WHERE id = customer.added_by_id LIMIT 1) AS salesperson_name,
+			(SELECT first_name FROM sys_users WHERE id = customer.shared_id LIMIT 1) AS shared_salesperson_name,
 			(SELECT first_name FROM sys_users WHERE id = customer.added_by_user_id LIMIT 1) AS added_by_user_name
 			FROM customer WHERE (is_deleted='0') $keyword_filter ORDER BY id DESC LIMIT $start, $length");
 		// echo $this->db->last_query(); exit();
@@ -15187,6 +15188,9 @@ class Inventory_model extends CI_Model
 				}
 
 				$salesperson = !empty($item['salesperson_name']) ? $item['salesperson_name'] : (!empty($item['added_by_name']) ? $item['added_by_name'] : '-');
+				if ($item['type'] == 'customer' && !empty($item['shared_id']) && !empty($item['shared_salesperson_name']) && $item['shared_salesperson_name'] !== $salesperson) {
+					$salesperson = ($salesperson === '-' ? '' : $salesperson . ', ') . $item['shared_salesperson_name'];
+				}
 				$added_by_user = !empty($item['added_by_user_name']) ? $item['added_by_user_name'] : '-';
 				if ($added_by_user === '-') {
 					$log = $this->common_model->getRowById('customer_log', 'added_by_name', ['customer_id' => $item['id'], 'action' => 'create']);
