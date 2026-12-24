@@ -4497,13 +4497,34 @@ class Inventory extends CI_Controller
     {
         if ($this->session->userdata('inventory_login') != true) {
             redirect(site_url('login'), 'refresh');
-        } elseif ($param1 == "delete") {
-            $this->inventory_model->delete_black_order($param2, 'delete');
-        } elseif ($param1 == "cancel") {
-            $this->inventory_model->delete_black_order($param2, 'cancel');
+        } elseif ($param1 == "delete" || $param1 == "cancel") {
+            if ($param1 == "cancel") {
+                $allowed = is_access('416');
+                $return_status = 'completed';
+            } else {
+                $invoice = $this->db->select('is_cancelled')->where('id', $param2)->get('invoice_order')->row_array();
+                $is_cancelled_invoice = !empty($invoice['is_cancelled']);
+                $allowed = !$is_cancelled_invoice && is_access('417');
+                $return_status = $is_cancelled_invoice ? 'cancelled' : 'completed';
+            }
+            if (!$allowed) {
+                $message = !empty($is_cancelled_invoice) ? 'Cancelled black orders cannot be deleted.' : 'You do not have access to ' . $param1 . ' black orders.';
+                if ($this->input->is_ajax_request()) {
+                    return simple_json_output(array('status' => 400, 'message' => $message));
+                }
+                $this->session->set_flashdata('error_message', $message);
+                redirect(site_url('inventory/black-order?status=' . $return_status), 'refresh');
+            }
+            $this->inventory_model->delete_black_order($param2, $param1);
         } elseif ($param1 == "edit_post") {
+            if (!is_access('414')) {
+                return simple_json_output(array('status' => 400, 'message' => 'You do not have access to edit black orders.'));
+            }
             $this->inventory_model->edit_black_order_post($param2);
         } elseif ($param1 == "edit") {
+            if (!is_access('414')) {
+                redirect(site_url('inventory/black-order?status=completed'), 'refresh');
+            }
             $invoice = $this->db->where('id', $param2)
                 ->where('type', 'bill')
                 ->where('is_deleted', '0')
@@ -4513,14 +4534,10 @@ class Inventory extends CI_Controller
                 $this->session->set_flashdata('error_message', empty($invoice) ? 'Black order invoice not found.' : 'Cancelled black order cannot be edited.');
                 redirect(site_url('inventory/black-order?status=completed'), 'refresh');
             }
-            $products = $this->db->where('parent_id', $invoice['id'])->get('invoice_order_products')->result_array();
-            foreach ($products as &$product) {
-                $batch = $this->db->where('id', $product['batch_id'])->get('sales_order_product_batch')->row_array();
-                $product['batch_no'] = $batch['batch_no'] ?? '-';
-            }
-            unset($product);
             $page_data['invoice'] = $invoice;
-            $page_data['products'] = $products;
+            $page_data['lines'] = $this->inventory_model->get_black_order_edit_lines($invoice['id']);
+            $page_data['customer_list'] = $this->common_model->getSessionCustomers();
+            $page_data['states'] = $this->db->get_where('states', array('country_id' => 101))->result_array();
             $page_data['page_name'] = 'black_order_edit';
             $page_data['navigation'] = 'black_order';
             $page_data['page_title'] = 'Edit Black Order';
@@ -5208,6 +5225,22 @@ class Inventory extends CI_Controller
         }
     }
 
+    public function get_black_order_pending_batches()
+    {
+        if ($this->session->userdata('inventory_login') != true) {
+            redirect(site_url('login'), 'refresh');
+        }
+        if (!is_access('414')) {
+            echo json_encode(array('status' => 403, 'data' => array()));
+            return;
+        }
+        $invoice_id = (int) $this->input->post('invoice_id');
+        echo json_encode(array(
+            'status' => 200,
+            'data' => $this->inventory_model->get_black_order_pending_batches($invoice_id),
+        ));
+    }
+
     public function get_completed_black_order()
     {
         if ($this->session->userdata('inventory_login') != true) {
@@ -5215,6 +5248,16 @@ class Inventory extends CI_Controller
         }
         if ($this->input->is_ajax_request()) {
             $this->inventory_model->get_completed_black_order();
+        }
+    }
+
+    public function get_cancelled_black_order()
+    {
+        if ($this->session->userdata('inventory_login') != true) {
+            redirect(site_url('login'), 'refresh');
+        }
+        if ($this->input->is_ajax_request()) {
+            $this->inventory_model->get_cancelled_black_order();
         }
     }
 

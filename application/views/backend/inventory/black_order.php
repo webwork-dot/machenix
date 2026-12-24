@@ -49,12 +49,14 @@
     if (is_access('393')) $allowed_statuses[] = 'pending';
     if (is_access('1017')) $allowed_statuses[] = 'received';
     if (is_access('394')) $allowed_statuses[] = 'completed';
+    if (is_access('1048')) $allowed_statuses[] = 'cancelled';
     if (!in_array($status, $allowed_statuses, true)) {
         $status = !empty($allowed_statuses) ? $allowed_statuses[0] : 'pending';
     }
     $is_pending = ($status == 'pending');
     $is_received = ($status == 'received');
     $is_completed = ($status == 'completed');
+    $is_cancelled = ($status == 'cancelled');
 ?>
 	
 <div class="row" id="table-bordered">
@@ -86,6 +88,14 @@
                     </a>
                 </li>
                 <?php } ?>
+                <?php if (is_access('1048')) { ?>
+                <li class="nav-item">
+                    <a href="<?php echo base_url();?>inventory/black-order?status=cancelled" class="nav-link <?php echo $is_cancelled ? 'active' : ''; ?>">
+                        <i class="mdi mdi-home-variant d-md-none d-block"></i>
+                        <span class="d-none d-md-block">Cancelled</span>
+                    </a>
+                </li>
+                <?php } ?>
 			</ul>
 		</div>
 	</div>
@@ -95,7 +105,7 @@
          <div class="card-body">
             <div class="row">
                <div class="col-md-12 mt-10">
-                  <h5 class="mb-0"><b><?php echo $is_received ? 'Total Received' : 'Total Black Order'; ?> <span id="total_count"> (0)</span></b>
+                  <h5 class="mb-0"><b><?php echo $is_received ? 'Total Received' : ($is_cancelled ? 'Total Cancelled' : 'Total Black Order'); ?> <span id="total_count"> (0)</span></b>
                     <?php if ($is_pending && is_access('404')) { ?>
                         <button type="button" id="btn_generate_invoice" class="btn btn-primary float-end" style="margin-top: -5px;" disabled>Generate Invoice</button>
                     <?php } ?>
@@ -129,6 +139,17 @@
                       <?php if (is_access('1024')) { ?><th>Warehouse</th><?php } ?>
                       <?php if (is_access('1025')) { ?><th>Pending Qty</th><?php } ?>
                       <?php if (is_access('1026')) { ?><th>Actions</th><?php } ?>
+                    <?php } elseif ($is_cancelled) { ?>
+                      <th style="width: 15px;">#</th>
+                      <?php if (is_access('1049')) { ?><th>Date</th><?php } ?>
+                      <?php if (is_access('1050')) { ?><th>Cancelled Date</th><?php } ?>
+                      <?php if (is_access('1051')) { ?><th>Customer Name</th><?php } ?>
+                      <?php if (is_access('1052')) { ?><th>Invoice No</th><?php } ?>
+                      <?php if (is_access('1053')) { ?><th>Warehouse</th><?php } ?>
+                      <?php if (is_access('1054')) { ?><th>Product Count</th><?php } ?>
+                      <?php if (is_access('1055')) { ?><th>Qty Count</th><?php } ?>
+                      <?php if (is_access('1056')) { ?><th>Grand Total</th><?php } ?>
+                      <?php if (is_access('1057') || is_access('1058')) { ?><th>Actions</th><?php } ?>
                     <?php } else { ?>
                       <th style="width: 15px;">#</th>
                       <?php if (is_access('406')) { ?><th>Date</th><?php } ?>
@@ -218,6 +239,8 @@
                 "url": "<?php echo base_url('inventory/get_black_order'); ?>",
                 <?php } elseif ($is_received) { ?>
                 "url": "<?php echo base_url('inventory/get_received_black_order'); ?>",
+                <?php } elseif ($is_cancelled) { ?>
+                "url": "<?php echo base_url('inventory/get_cancelled_black_order'); ?>",
                 <?php } else { ?>
                 "url": "<?php echo base_url('inventory/get_completed_black_order'); ?>",
                 <?php } ?>
@@ -232,6 +255,8 @@
                             $datatype_access = '1028';
                         } elseif ($is_completed) {
                             $datatype_access = '932';
+                        } elseif ($is_cancelled) {
+                            $datatype_access = '1061';
                         } else {
                             $datatype_access = '930';
                         }
@@ -269,6 +294,17 @@
                     <?php if (is_access('1024')) { ?>{ "data": "warehouse_name" },<?php } ?>
                     <?php if (is_access('1025')) { ?>{ "data": "pending_qty" },<?php } ?>
                     <?php if (is_access('1026')) { ?>{ "data": "action" },<?php } ?>
+                <?php } elseif ($is_cancelled) { ?>
+                    { "data": "sr_no" },
+                    <?php if (is_access('1049')) { ?>{ "data": "date" },<?php } ?>
+                    <?php if (is_access('1050')) { ?>{ "data": "cancelled_date" },<?php } ?>
+                    <?php if (is_access('1051')) { ?>{ "data": "customer_name" },<?php } ?>
+                    <?php if (is_access('1052')) { ?>{ "data": "invoice_no" },<?php } ?>
+                    <?php if (is_access('1053')) { ?>{ "data": "warehouse_name" },<?php } ?>
+                    <?php if (is_access('1054')) { ?>{ "data": "product_count" },<?php } ?>
+                    <?php if (is_access('1055')) { ?>{ "data": "qty_count" },<?php } ?>
+                    <?php if (is_access('1056')) { ?>{ "data": "grand_total" },<?php } ?>
+                    <?php if (is_access('1057') || is_access('1058')) { ?>{ "data": "action" },<?php } ?>
                 <?php } else { ?>
                     { "data": "sr_no" },
                     <?php if (is_access('406')) { ?>{ "data": "date" },<?php } ?>
@@ -283,7 +319,7 @@
             ], 
            
             "buttons": [
-                <?php if (($is_pending && is_access('405')) || ($is_received && is_access('1027')) || ($is_completed && is_access('418'))) { ?>
+                <?php if (($is_pending && is_access('405')) || ($is_received && is_access('1027')) || ($is_completed && is_access('418')) || ($is_cancelled && is_access('1060'))) { ?>
                 {
                     "extend": 'excel',
                     "text": '<button class="btn btn-success waves-effect waves-float waves-light"><i class="fa fa-file-excel-o"></i>  Excel</button>',

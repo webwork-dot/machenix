@@ -23745,6 +23745,16 @@ class Inventory_model extends CI_Model
 
 	public function get_completed_black_order()
 	{
+		$this->black_order_invoice_list(false);
+	}
+
+	public function get_cancelled_black_order()
+	{
+		$this->black_order_invoice_list(true);
+	}
+
+	private function black_order_invoice_list($cancelled)
+	{
 		$params['draw'] = $_REQUEST['draw'];
 		$start = $_REQUEST['start'];
 		$length = $_REQUEST['length'];
@@ -23780,10 +23790,11 @@ class Inventory_model extends CI_Model
 			$added_date = explode(' - ', $_REQUEST['date_range']);
 			$from =  date('Y-m-d', strtotime($added_date[0]));
 			$to =  date('Y-m-d', strtotime($added_date[1]));
+			$date_expr = $cancelled ? "COALESCE(NULLIF(io.cancelled_date, '0000-00-00 00:00:00'), io.date)" : "io.date";
 			if ($from == $to) {
-				$keyword_filter .= " AND (DATE(io.date) = '$from')";
+				$keyword_filter .= " AND (DATE($date_expr) = '$from')";
 			} else {
-				$keyword_filter .= " AND (DATE(io.date) BETWEEN '$from' AND '$to')";
+				$keyword_filter .= " AND (DATE($date_expr) BETWEEN '$from' AND '$to')";
 			}
 		}
 
@@ -23792,6 +23803,14 @@ class Inventory_model extends CI_Model
 			$keyword_filter .= " AND (io.added_by_id = '". $this->session->userdata('super_user_id') ."')";
 		} else {
 			$keyword_filter .= " AND (io.company_id = '$company_id')";
+		}
+
+		if ($cancelled) {
+			$keyword_filter .= " AND io.is_cancelled = 1";
+			$order_by = "COALESCE(NULLIF(io.cancelled_date, '0000-00-00 00:00:00'), io.date) DESC";
+		} else {
+			$keyword_filter .= " AND (io.is_cancelled = 0 OR io.is_cancelled IS NULL)";
+			$order_by = "io.date DESC";
 		}
 
 		$total_count = $this->db->query("
@@ -23806,7 +23825,7 @@ class Inventory_model extends CI_Model
 				(SELECT SUM(qty) FROM invoice_order_products WHERE parent_id = io.id) AS qty_count
 			FROM invoice_order AS io
 			WHERE io.is_deleted = '0' AND io.type = 'bill' $keyword_filter 
-			ORDER BY io.date DESC 
+			ORDER BY $order_by 
 			LIMIT $start, $length
 		");
 
@@ -23824,19 +23843,19 @@ class Inventory_model extends CI_Model
 				$cancel_url = "confirm_modal('" . base_url() . "inventory/black_order/cancel/" . $id . "','Are you sure want to cancel!')";
 
 				$menu = '';
-				if (is_access('413')) {
+				if (is_access($cancelled ? '1057' : '413')) {
 					$menu .= '<a href="javascript:void(0)" class="dropdown-item" onclick="' . $view_url . '"><i class="fa fa-eye" aria-hidden="true"></i> View Order</a>';
 				}
-				if (empty($item['is_cancelled']) && is_access('414')) {
-					$menu .= '<a class="dropdown-item" href="' . $edit_url . '"><i class="fa fa-pencil" aria-hidden="true"></i> Edit Amount</a>';
+				if (!$cancelled && is_access('414')) {
+					$menu .= '<a class="dropdown-item" href="' . $edit_url . '"><i class="fa fa-pencil" aria-hidden="true"></i> Edit</a>';
 				}
-				if (is_access('415')) {
+				if (is_access($cancelled ? '1058' : '415')) {
 					$menu .= '<a class="dropdown-item" href="' . $invoice_bill_url . '" target="_blank"><i class="fa fa-file-excel-o" aria-hidden="true"></i> Invoice Bill</a>';
 				}
-				if (empty($item['is_cancelled']) && is_access('416')) {
+				if (!$cancelled && is_access('416')) {
 					$menu .= '<a href="javascript:void(0)" class="dropdown-item" onclick="' . $cancel_url . '"><i class="fa fa-ban" aria-hidden="true"></i> Cancel</a>';
 				}
-				if (is_access('417')) {
+				if (!$cancelled && is_access('417')) {
 					$menu .= '<a href="javascript:void(0)" class="dropdown-item text-danger" onclick="' . $delete_url . '"><i class="fa fa-trash" aria-hidden="true"></i> Delete</a>';
 				}
 
@@ -23862,6 +23881,7 @@ class Inventory_model extends CI_Model
 					"qty_count"      => $item['qty_count'] . ' Qty',
 					"grand_total"    => $item['grand_total'],
 					"date"           => date('d M, Y', strtotime($item['date'])),
+					"cancelled_date" => (!empty($item['cancelled_date']) && $item['cancelled_date'] != '0000-00-00 00:00:00') ? date('d M, Y', strtotime($item['cancelled_date'])) : '-',
 					"action"         => $action,
 				);
 				$i++;
@@ -26054,6 +26074,277 @@ class Inventory_model extends CI_Model
 		return simple_json_output($resultpost);
 	}
 
+	public function get_black_order_edit_lines($invoice_order_id)
+	{
+		$lines = $this->db->query(
+			"SELECT iop.*, sob.batch_no, sob.black_qty, sob.recieved_black_qty, so.order_no
+			FROM invoice_order_products iop
+			LEFT JOIN sales_order_product_batch sob ON sob.id = iop.batch_id
+			LEFT JOIN sales_order so ON so.id = iop.order_id
+			WHERE iop.parent_id = ?
+			ORDER BY iop.id ASC",
+			array((int) $invoice_order_id)
+		)->result_array();
+
+		$result = array();
+		foreach ($lines as $line) {
+			$pending = max(0, (int) $line['black_qty'] - (int) $line['recieved_black_qty']);
+			$result[] = array(
+				'batch_id'     => (int) $line['batch_id'],
+				'order_id'     => (int) $line['order_id'],
+				'order_no'     => $line['order_no'] ?? '',
+				'product_id'   => (int) $line['product_id'],
+				'product_name' => $line['product_name'],
+				'batch_no'     => $line['batch_no'] ?? '-',
+				'qty'          => (int) $line['qty'],
+				'max_qty'      => (int) $line['qty'] + $pending,
+				'rate'         => (float) $line['amount'],
+				'gst'          => (float) $line['gst'],
+				'return_qty'   => (int) $line['return_qty'],
+			);
+		}
+		return $result;
+	}
+
+	public function get_black_order_pending_batches($invoice_order_id)
+	{
+		$invoice = $this->db->where('id', (int) $invoice_order_id)
+			->where('type', 'bill')
+			->where('is_deleted', '0')
+			->get('invoice_order')
+			->row_array();
+		if (empty($invoice)) {
+			return array();
+		}
+
+		$invoice_qty_by_batch = array();
+		$invoice_lines = $this->db->where('parent_id', $invoice['id'])->get('invoice_order_products')->result_array();
+		foreach ($invoice_lines as $line) {
+			$invoice_qty_by_batch[(int) $line['batch_id']] = (int) $line['qty'];
+		}
+
+		$own_batch_sql = '';
+		if (!empty($invoice_qty_by_batch)) {
+			$own_batch_sql = ' OR sob.id IN (' . implode(',', array_map('intval', array_keys($invoice_qty_by_batch))) . ')';
+		}
+
+		$rows = $this->db->query(
+			"SELECT sob.id AS batch_id, sob.order_id, sob.batch_no, sob.black_qty, sob.recieved_black_qty,
+				sob.bill_amount, sob.gst, sop.product_id, sop.product_name, so.order_no, so.customer_name
+			FROM sales_order_product_batch sob
+			INNER JOIN sales_order_product sop ON sop.id = sob.order_product_id
+			INNER JOIN sales_order so ON so.id = sob.order_id
+			WHERE so.is_deleted = '0' AND so.is_weird = '1'
+				AND so.company_id = ? AND so.warehouse_id = ?
+				AND (sob.black_qty > sob.recieved_black_qty $own_batch_sql)
+			ORDER BY so.date DESC, sob.id DESC",
+			array((int) $this->session->userdata('company_id'), (int) $invoice['warehouse_id'])
+		)->result_array();
+
+		$result = array();
+		foreach ($rows as $row) {
+			$batch_id = (int) $row['batch_id'];
+			$available = max(0, (int) $row['black_qty'] - (int) $row['recieved_black_qty']);
+			if (isset($invoice_qty_by_batch[$batch_id])) {
+				$available += $invoice_qty_by_batch[$batch_id];
+			}
+			if ($available <= 0) {
+				continue;
+			}
+			$result[] = array(
+				'batch_id'      => $batch_id,
+				'order_id'      => (int) $row['order_id'],
+				'order_no'      => $row['order_no'],
+				'customer_name' => $row['customer_name'],
+				'product_id'    => (int) $row['product_id'],
+				'product_name'  => $row['product_name'],
+				'batch_no'      => $row['batch_no'],
+				'max_qty'       => $available,
+				'rate'          => (float) $row['bill_amount'],
+				'gst'           => (float) $row['gst'],
+			);
+		}
+		return $result;
+	}
+
+	private function reverse_black_invoice_line($invoice, $product)
+	{
+		$qty = (float) $product['qty'];
+		if ($qty <= 0) {
+			return;
+		}
+
+		$batch = $this->db->where('id', $product['batch_id'])->get('sales_order_product_batch')->row_array();
+		if (empty($batch)) {
+			throw new Exception('Sales order batch not found for ' . $product['product_name'] . '.');
+		}
+		if (((float) $batch['recieved_black_qty'] + 0.00001) < $qty) {
+			throw new Exception('Cannot reverse received quantity for ' . $product['product_name'] . '. Received black qty is less than the invoice qty.');
+		}
+		$this->db->where('id', $batch['id'])->update('sales_order_product_batch', array(
+			'recieved_black_qty' => (float) $batch['recieved_black_qty'] - $qty,
+		));
+
+		$inventory = $this->db->where('product_id', $product['product_id'])
+			->where('warehouse_id', $invoice['warehouse_id'])
+			->where('batch_no', $batch['batch_no'])
+			->get('inventory')
+			->row_array();
+		if (empty($inventory)) {
+			throw new Exception('Inventory record not found for ' . $product['product_name'] . ' / ' . $batch['batch_no'] . '.');
+		}
+		$this->db->where('id', $inventory['id'])->update('inventory', array(
+			'pending_qty' => (float) $inventory['pending_qty'] + $qty,
+		));
+
+		$invoice_history = $this->db->where(array(
+			'invoice_no' => $invoice['invoice_no'],
+			'order_id' => $product['order_id'],
+			'product_id' => $product['product_id'],
+			'parent_id' => $inventory['id'],
+			'batch_no' => $batch['batch_no'],
+			'status' => 'out',
+			'is_deleted' => 0,
+			'quantity' => $qty,
+		))->order_by('id', 'desc')->get('inventory_history')->row_array();
+		if (empty($invoice_history)) {
+			$invoice_history = $this->db->where(array(
+				'invoice_no' => $invoice['invoice_no'],
+				'order_id' => $product['order_id'],
+				'product_id' => $product['product_id'],
+				'parent_id' => $inventory['id'],
+				'status' => 'out',
+				'is_deleted' => 0,
+			))->order_by('id', 'desc')->get('inventory_history')->row_array();
+		}
+		if (empty($invoice_history)) {
+			throw new Exception('Inventory history not found for ' . $product['product_name'] . ' / ' . $batch['batch_no'] . '.');
+		}
+		$this->db->where('id', $invoice_history['id'])->update('inventory_history', array('is_deleted' => 1));
+
+		$sale_history = $this->db->where(array(
+			'order_id' => $product['order_id'],
+			'parent_id' => $inventory['id'],
+			'status' => 'out',
+			'is_deleted' => 0,
+		))->where('id !=', $invoice_history['id'])->order_by('id', 'asc')->get('inventory_history')->row_array();
+		if (!empty($sale_history)) {
+			$this->db->where('id', $sale_history['id'])->update('inventory_history', array(
+				'pending_qty' => (float) $sale_history['pending_qty'] + $qty,
+			));
+		}
+	}
+
+	private function apply_black_invoice_line($invoice_order_id, $header, $batch, $qty, $rate, $gst_per)
+	{
+		$total_amt = $qty * $rate;
+		$gst_amt = ($total_amt * $gst_per) / 100;
+		$total_bill_gst_amount = $total_amt + $gst_amt;
+
+		$this->db->insert('invoice_order_products', array(
+			'parent_id' => $invoice_order_id,
+			'batch_id' => $batch['id'],
+			'order_id' => $batch['order_id'],
+			'product_id' => $batch['product_id'],
+			'product_name' => $batch['product_name'],
+			'qty' => $qty,
+			'item_code' => $batch['item_code'] ?? '',
+			'amount' => $rate,
+			'total_amount' => $total_amt,
+			'bill_amount' => $rate,
+			'bill_total' => $total_amt,
+			'gst' => $gst_per,
+			'gst_amount' => $gst_amt,
+			'total_bill_gst_amount' => $total_bill_gst_amount,
+			'final_total' => $total_bill_gst_amount,
+		));
+
+		$this->db->where('id', $batch['id'])->update('sales_order_product_batch', array(
+			'recieved_black_qty' => (float) $batch['recieved_black_qty'] + $qty,
+		));
+
+		$inv_batch = $this->db->get_where('inventory', array(
+			'product_id' => $batch['product_id'],
+			'warehouse_id' => $header['warehouse_id'],
+			'batch_no' => $batch['batch_no'],
+		))->row_array();
+		if (empty($inv_batch)) {
+			throw new Exception('Inventory record not found for ' . $batch['product_name'] . ' / ' . $batch['batch_no'] . '.');
+		}
+		$this->db->where('id', $inv_batch['id'])->update('inventory', array(
+			'pending_qty' => max(0, (float) $inv_batch['pending_qty'] - $qty),
+		));
+
+		$sale_history = $this->db->where(array(
+			'order_id' => $batch['order_id'],
+			'parent_id' => $inv_batch['id'],
+			'status' => 'out',
+			'is_deleted' => 0,
+		))->order_by('id', 'asc')->get('inventory_history')->row_array();
+		if (!empty($sale_history)) {
+			$this->db->where('id', $sale_history['id'])->update('inventory_history', array(
+				'pending_qty' => max(0, (float) $sale_history['pending_qty'] - $qty),
+			));
+		}
+
+		$categories = $inv_batch['categories'] ?? '';
+		$sku = $inv_batch['sku'] ?? '';
+		if (empty($categories) || empty($sku)) {
+			$raw_prod = $this->db->get_where('raw_products', array('id' => $batch['product_id']))->row_array();
+			if ($raw_prod) {
+				if (empty($categories)) $categories = $raw_prod['categories'] ?? '';
+				if (empty($sku)) $sku = $raw_prod['sku'] ?? $raw_prod['item_code'] ?? '';
+			}
+		}
+
+		$this->db->insert('inventory_history', array(
+			'supplier_id'       => $inv_batch['supplier_id'] ?? 0,
+			'company_id'        => $header['company_id'],
+			'parent_id'         => $inv_batch['id'],
+			'warehouse_id'      => $header['warehouse_id'],
+			'warehouse_name'    => $header['warehouse_name'],
+			'product_id'        => $batch['product_id'],
+			'product_name'      => $batch['product_name'],
+			'categories'        => $categories,
+			'sku'               => $sku,
+			'item_code'         => $batch['item_code'] ?? '',
+			'order_id'          => $batch['order_id'],
+			'status'            => 'out',
+			'quantity'          => $qty,
+			'actual_rmb'        => 0.00,
+			'total_rmb'         => 0.00,
+			'actual_usd'        => 0.00,
+			'actual_inr'        => 0.00,
+			'official_qty'      => $qty,
+			'official_rate_rs'  => $rate,
+			'official_total_rs' => $total_amt,
+			'black_qty'         => 0,
+			'pending_qty'       => 0,
+			'black_rate_rs'     => 0.00,
+			'black_total_rs'    => 0.00,
+			'duty_percent'      => 0.00,
+			'duty_amt'          => 0.00,
+			'duty_surcharge'    => 0.00,
+			'taxable_value'     => $total_amt,
+			'gst_amt'           => $gst_amt,
+			'total_amt'         => $total_bill_gst_amount,
+			'received_date'     => !empty($header['invoice_date']) ? $header['invoice_date'] : date('Y-m-d'),
+			'batch_no'          => $batch['batch_no'],
+			'expiry_date'       => null,
+			'invoice_no'        => $header['invoice_no'],
+			'is_deleted'        => 0,
+			'added_date'        => date('Y-m-d H:i:s'),
+			'added_by_id'       => $this->session->userdata('super_user_id'),
+			'added_by_name'     => $this->session->userdata('super_name'),
+		));
+
+		return array(
+			'basic' => $total_amt,
+			'gst' => $gst_amt,
+			'total' => $total_bill_gst_amount,
+		);
+	}
+
 	public function edit_black_order_post($invoice_order_id)
 	{
 		$this->db->trans_begin();
@@ -26070,79 +26361,148 @@ class Inventory_model extends CI_Model
 			if (!empty($invoice['is_cancelled'])) {
 				throw new Exception('Cancelled black order cannot be edited.');
 			}
-
-			$product_ids = $this->input->post('product_id');
-			$amounts = $this->input->post('amount');
-			if (empty($product_ids) || !is_array($product_ids)) {
-				throw new Exception('No amounts were submitted.');
+			$company_id = (int) $this->session->userdata('company_id');
+			if ((int) $invoice['company_id'] !== $company_id) {
+				throw new Exception('Switch to the invoice company to edit this black order.');
 			}
 
-			$existing = $this->db->where('parent_id', $invoice_order_id)->get('invoice_order_products')->result_array();
-			$existing_map = array();
-			foreach ($existing as $row) {
-				$existing_map[(int) $row['id']] = $row;
+			$checked_batches = $this->input->post('checked_batches');
+			if (empty($checked_batches) || !is_array($checked_batches)) {
+				throw new Exception('At least one product is required. Use Delete to remove the whole invoice.');
 			}
-			if (count($product_ids) !== count($existing_map)) {
-				throw new Exception('All invoice products must be submitted.');
+			$posted_qty = (array) $this->input->post('batch_qty');
+			$posted_rate = (array) $this->input->post('batch_rate');
+			$posted_gst = (array) $this->input->post('batch_gst');
+
+			$customer_id = (int) $this->input->post('customer_id');
+			$invoice_date = clean_and_escape($this->input->post('invoice_date'));
+			$date = clean_and_escape($this->input->post('date'));
+			if ($customer_id <= 0) {
+				throw new Exception('Please select a customer.');
 			}
+			if (empty($invoice_date) || empty($date)) {
+				throw new Exception('Date and invoice date are required.');
+			}
+
+			$old_lines = $this->db->where('parent_id', $invoice_order_id)->get('invoice_order_products')->result_array();
+			foreach ($old_lines as $line) {
+				if ((float) ($line['return_qty'] ?? 0) > 0) {
+					throw new Exception('This invoice has sale returns. Delete the sale return entry first.');
+				}
+			}
+
+			$touched_orders = array();
+			foreach ($old_lines as $line) {
+				$this->reverse_black_invoice_line($invoice, $line);
+				$touched_orders[] = (int) $line['order_id'];
+			}
+			$this->db->where('parent_id', $invoice_order_id)->delete('invoice_order_products');
+
+			$header = array(
+				'warehouse_id' => $invoice['warehouse_id'],
+				'warehouse_name' => $invoice['warehouse_name'],
+				'company_id' => $invoice['company_id'],
+				'invoice_no' => $invoice['invoice_no'],
+				'invoice_date' => $invoice_date,
+			);
 
 			$basic_value = 0;
 			$gst_total = 0;
 			$net_sales = 0;
-			foreach ($product_ids as $index => $product_id) {
-				$product_id = (int) $product_id;
-				if (!isset($existing_map[$product_id])) {
-					throw new Exception('Invoice product not found for this black order.');
+			$new_order_ids = array();
+			$seen = array();
+			foreach ($checked_batches as $batch_id) {
+				$batch_id = (int) $batch_id;
+				if ($batch_id <= 0 || isset($seen[$batch_id])) {
+					continue;
 				}
-				unset($existing_map[$product_id]);
+				$seen[$batch_id] = true;
 
-				$product = $this->db->where('id', $product_id)->where('parent_id', $invoice_order_id)->get('invoice_order_products')->row_array();
-				$amount = price_format_decimal($amounts[$index] ?? 0);
-				if ($amount < 0) {
-					throw new Exception('Amount cannot be negative.');
+				$batch = $this->db->query(
+					"SELECT sob.*, sop.product_id, sop.product_name, sop.item_code
+					FROM sales_order_product_batch sob
+					INNER JOIN sales_order_product sop ON sop.id = sob.order_product_id
+					INNER JOIN sales_order so ON so.id = sob.order_id
+					WHERE sob.id = ? AND so.is_deleted = '0' AND so.is_weird = '1'
+						AND so.company_id = ? AND so.warehouse_id = ?",
+					array($batch_id, $company_id, (int) $invoice['warehouse_id'])
+				)->row_array();
+				if (empty($batch)) {
+					throw new Exception('Selected batch is not a pending black order batch for this company and warehouse.');
 				}
 
-				$qty = (float) $product['qty'];
-				$gst_per = (float) $product['gst'];
-				$bill_total = price_format_decimal($qty * $amount);
-				$gst_amt = price_format_decimal(($bill_total * $gst_per) / 100);
-				$total_bill_gst = price_format_decimal($bill_total + $gst_amt);
+				$qty = (int) ($posted_qty[$batch_id] ?? 0);
+				$rate = (float) ($posted_rate[$batch_id] ?? 0);
+				$gst_per = (float) ($posted_gst[$batch_id] ?? 0);
+				$available = (int) $batch['black_qty'] - (int) $batch['recieved_black_qty'];
+				if ($qty <= 0) {
+					throw new Exception('Quantity for ' . $batch['product_name'] . ' must be at least 1.');
+				}
+				if ($qty > $available) {
+					throw new Exception('Quantity for ' . $batch['product_name'] . ' / ' . $batch['batch_no'] . ' cannot exceed ' . $available . '.');
+				}
+				if ($rate < 0 || $gst_per < 0) {
+					throw new Exception('Price and GST cannot be negative.');
+				}
 
-				$this->db->where('id', $product_id)->where('parent_id', $invoice_order_id)->update('invoice_order_products', array(
-					'amount' => $amount,
-					'total_amount' => $bill_total,
-					'bill_amount' => $amount,
-					'bill_total' => $bill_total,
-					'gst_amount' => $gst_amt,
-					'total_bill_gst_amount' => $total_bill_gst,
-					'final_total' => $total_bill_gst,
-				));
-
-				$basic_value += $bill_total;
-				$gst_total += $gst_amt;
-				$net_sales += $total_bill_gst;
+				$totals = $this->apply_black_invoice_line($invoice_order_id, $header, $batch, $qty, $rate, $gst_per);
+				$basic_value += $totals['basic'];
+				$gst_total += $totals['gst'];
+				$net_sales += $totals['total'];
+				$new_order_ids[] = (int) $batch['order_id'];
 			}
-			if (!empty($existing_map)) {
-				throw new Exception('All invoice products must be submitted.');
+			if (empty($new_order_ids)) {
+				throw new Exception('At least one product is required. Use Delete to remove the whole invoice.');
 			}
 
+			$gst_type = clean_and_escape($this->input->post('gst_type'));
 			$basic_value = price_format_decimal($basic_value);
 			$gst_total = price_format_decimal($gst_total);
 			$net_sales = price_format_decimal($net_sales);
-			$round_of = (float) ($invoice['round_of'] ?? 0);
+			$round_of = (float) ($this->input->post('round_of') ?: 0);
 			$other_charges = (float) ($invoice['other_charges_amount'] ?? 0);
 			$grand_total = price_format_decimal($net_sales + $other_charges + $round_of);
 			$central_gst = 0;
 			$state_gst = 0;
 			$igst = 0;
-			if ($invoice['gst_type'] === 'IGST') {
+			if ($gst_type === 'IGST') {
 				$igst = $gst_total;
-			} elseif ($invoice['gst_type'] == 'Central GST / State GST') {
+			} else {
 				$central_gst = price_format_decimal($gst_total / 2);
 				$state_gst = price_format_decimal($gst_total - $central_gst);
 			}
 
-			$this->db->where('id', $invoice_order_id)->update('invoice_order', array(
+			$shipping_state_id = (int) $this->input->post('shipping_state_id');
+			$shipping_city_id = (int) $this->input->post('shipping_city_id');
+			$billing_state_id = (int) $this->input->post('billing_state_id');
+			$billing_city_id = (int) $this->input->post('billing_city_id');
+
+			$header_update = array(
+				'unique_id' => implode(',', array_unique($new_order_ids)),
+				'refrence_no' => clean_and_escape($this->input->post('refrence_no')),
+				'date' => $date,
+				'invoice_date' => $invoice_date,
+				'customer_id' => $customer_id,
+				'customer_name' => (string) $this->common_model->selectByidParam($customer_id, 'customer', 'company_name'),
+				'shipping_state_id' => $shipping_state_id,
+				'shipping_state_name' => ($shipping_state_id > 0) ? (string) $this->common_model->get_state_name($shipping_state_id) : '',
+				'shipping_city_id' => $shipping_city_id,
+				'shipping_city_name' => ($shipping_city_id > 0) ? (string) $this->common_model->get_city_name($shipping_city_id) : '',
+				'shipping_pincode' => clean_and_escape($this->input->post('shipping_pincode')),
+				'shipping_gst' => clean_and_escape($this->input->post('shipping_gst')),
+				'shipping_gst_no' => clean_and_escape($this->input->post('shipping_gst_no')),
+				'shipping_address' => clean_and_escape($this->input->post('shipping_address')),
+				'billing_state_id' => $billing_state_id,
+				'billing_state_name' => ($billing_state_id > 0) ? (string) $this->common_model->get_state_name($billing_state_id) : '',
+				'billing_city_id' => $billing_city_id,
+				'billing_city_name' => ($billing_city_id > 0) ? (string) $this->common_model->get_city_name($billing_city_id) : '',
+				'billing_pincode' => (int) $this->input->post('billing_pincode'),
+				'billing_gst' => clean_and_escape($this->input->post('billing_gst')),
+				'billing_gst_no' => clean_and_escape($this->input->post('billing_gst_no')),
+				'billing_address' => clean_and_escape($this->input->post('billing_address')),
+				'narration' => clean_and_escape($this->input->post('narration')),
+				'remark' => clean_and_escape($this->input->post('remark')),
+				'gst_type' => $gst_type,
 				'basic_value' => $basic_value,
 				'net_sales_value_1' => $net_sales,
 				'central_gst' => $central_gst,
@@ -26150,16 +26510,31 @@ class Inventory_model extends CI_Model
 				'igst' => $igst,
 				'gst_total' => $gst_total,
 				'net_sales_value_2' => $net_sales,
+				'round_of' => $round_of,
 				'grand_total' => $grand_total,
-			));
+			);
+			$this->db->where('id', $invoice_order_id)->update('invoice_order', $header_update);
+
+			foreach (array_unique(array_merge($touched_orders, $new_order_ids)) as $order_id) {
+				if ($order_id > 0) {
+					$this->common_model->markInvoiceGenerated($order_id);
+				}
+			}
 
 			$this->db->insert('sys_logs', array(
 				'parent_id' => $invoice_order_id,
 				'ref_id' => NULL,
 				'module' => 'sales',
 				'action' => 'edit_black_order',
-				'message' => 'Black Order Invoice ' . $invoice['invoice_no'] . ' amount updated by ' . $this->session->userdata('super_name'),
-				'json' => json_encode(array('invoice_order_id' => $invoice_order_id, 'amounts' => $amounts)),
+				'message' => 'Black Order Invoice ' . $invoice['invoice_no'] . ' updated by ' . $this->session->userdata('super_name'),
+				'json' => json_encode(array(
+					'invoice_order_id' => $invoice_order_id,
+					'old_lines' => $old_lines,
+					'batches' => $checked_batches,
+					'qty' => $posted_qty,
+					'rate' => $posted_rate,
+					'gst' => $posted_gst,
+				)),
 				'table_name' => 'invoice_order',
 				'added_by' => $this->session->userdata('super_user_id'),
 				'added_by_email' => $this->session->userdata('super_email'),
@@ -26177,7 +26552,7 @@ class Inventory_model extends CI_Model
 				$this->db->trans_commit();
 				$resultpost = array(
 					'status' => 200,
-					'message' => 'Black order amount updated successfully.',
+					'message' => 'Black order updated successfully.',
 					'url' => site_url('inventory/black-order?status=completed'),
 				);
 			}
@@ -26201,6 +26576,7 @@ class Inventory_model extends CI_Model
 	public function delete_black_order($invoice_order_id, $type = 'delete')
 	{
 		$is_cancel = ($type === 'cancel');
+		$return_url = site_url('inventory/black-order?status=completed');
 		$this->db->trans_begin();
 
 		try {
@@ -26209,6 +26585,9 @@ class Inventory_model extends CI_Model
 				->where('is_deleted', '0')
 				->get('invoice_order')
 				->row_array();
+			if (!$is_cancel && !empty($invoice['is_cancelled'])) {
+				$return_url = site_url('inventory/black-order?status=cancelled');
+			}
 			if (empty($invoice)) {
 				throw new Exception('Black order invoice not found.');
 			}
@@ -26352,7 +26731,7 @@ class Inventory_model extends CI_Model
 				$resultpost = array(
 					'status' => 200,
 					'message' => $success_message,
-					'url' => site_url('inventory/black-order?status=completed'),
+					'url' => $return_url,
 				);
 			}
 		} catch (Exception $e) {
@@ -26373,7 +26752,7 @@ class Inventory_model extends CI_Model
 			return simple_json_output($resultpost);
 		}
 
-		redirect(site_url('inventory/black-order?status=completed'), 'refresh');
+		redirect($return_url, 'refresh');
 	}
 
 	function delete_sales_order($id, $type = 'delete')

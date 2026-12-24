@@ -254,6 +254,8 @@
                         $black_order_url = site_url('inventory/black-order?status=received');
                     } elseif (is_access('394')) {
                         $black_order_url = site_url('inventory/black-order?status=completed');
+                    } elseif (is_access('1048')) {
+                        $black_order_url = site_url('inventory/black-order?status=cancelled');
                     }
                ?>
                    <li class="nav-item <?php if($page_name == 'black_order' || $page_name == 'black_order_edit') echo 'active'; ?>">

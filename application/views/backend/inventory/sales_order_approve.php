@@ -589,7 +589,37 @@
 	</div>
 </div>
 
+<?php
+$intimation_qty_map = array();
+$intimation_qty_rows = $this->db->query(
+	"SELECT order_product_id, batch_id, SUM(white_qty) AS white_qty, SUM(black_qty) AS black_qty
+	FROM sales_order_intimation_products
+	WHERE sales_order_id = ? AND is_deleted = 0 AND batch_type = 'inventory'
+	GROUP BY order_product_id, batch_id",
+	array((int) $id)
+)->result_array();
+foreach ($intimation_qty_rows as $iq) {
+	$intimation_qty_map[(int) $iq['order_product_id']][(int) $iq['batch_id']] = array(
+		'white' => (int) $iq['white_qty'],
+		'black' => (int) $iq['black_qty'],
+	);
+}
+?>
 <script>
+var intimationQtyMap = <?php echo json_encode((object) $intimation_qty_map); ?>;
+
+function labelIntimatedBatchOptions(select, index) {
+	var orderProductId = $('#old_id_' + index).val();
+	var productMap = intimationQtyMap[orderProductId];
+	if (!productMap) return;
+	$(select).find('option').each(function() {
+		var qty = productMap[$(this).val()];
+		if (!qty) return;
+		var label = 'W: ' + qty.white + ' / B: ' + qty.black;
+		$(this).text($(this).text() + ' (Intimation ' + label + ')');
+	});
+}
+
 function subtotal_cal() {
 	var gst_type = $('#gst_type').val();
 	var total_bill_amt_ex_gst = 0;
@@ -1199,6 +1229,7 @@ function addBatch(index) {
 		},
 		success: function(res) {
 			new_select.append(res);
+			labelIntimatedBatchOptions(new_select, index);
 			new_select.select2();
 			new_select.select2('open');
 		}
