@@ -1383,6 +1383,35 @@ function isWholeNumberKey(evt, element) {
 <script>
     var base_url = "<?php echo base_url();?>";
 </script>
+<!-- #region agent log -->
+<script>
+(function () {
+  var endpoint = 'http://127.0.0.1:7686/ingest/79204cd3-53a1-47b5-afdb-c3487415f165';
+  function send(hypothesisId, message, data) {
+    fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '8e4b49' }, body: JSON.stringify({ sessionId: '8e4b49', hypothesisId: hypothesisId, location: 'includes_bottom.php', message: message, data: data, timestamp: Date.now() }) }).catch(function () {});
+  }
+  var pending = 0;
+  $(document).ajaxSend(function (e, xhr, settings) {
+    pending++;
+    xhr.__dbgStart = Date.now();
+    xhr.__dbgUrl = settings.url;
+    xhr.__dbgMethod = settings.type;
+  });
+  $(document).ajaxComplete(function (e, xhr) {
+    pending = Math.max(0, pending - 1);
+    var ms = xhr.__dbgStart ? (Date.now() - xhr.__dbgStart) : null;
+    send('B,D', 'ajax complete', { url: xhr.__dbgUrl, method: xhr.__dbgMethod, ms: ms, status: xhr.status, pending: pending, page: location.href });
+  });
+  $(document).ajaxError(function (e, xhr, settings, err) {
+    send('B,D', 'ajax error', { url: settings.url, status: xhr.status, error: String(err), pending: pending });
+  });
+  window.addEventListener('beforeunload', function () {
+    send('C,D', 'page unload / redirect start', { page: location.href, host: location.host, pendingAjax: pending, jqueryActive: (window.jQuery ? jQuery.active : null) });
+  });
+  send('C', 'page loaded', { page: location.href, host: location.host, base_url: base_url });
+})();
+</script>
+<!-- #endregion -->
 
 
 		  

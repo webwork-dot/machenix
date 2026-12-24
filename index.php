@@ -1,5 +1,31 @@
 <?php
 ob_start();
+// #region agent log
+$GLOBALS['__dbg_t0'] = microtime(true);
+register_shutdown_function(function () {
+	$uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
+	if (strpos($uri, 'app-assets') !== false || strpos($uri, '.css') !== false || strpos($uri, '.js') !== false) return;
+	$ms = (int) round((microtime(true) - $GLOBALS['__dbg_t0']) * 1000);
+	$lock = isset($GLOBALS['__dbg_lock_ms']) ? $GLOBALS['__dbg_lock_ms'] : null;
+	$line = json_encode(array(
+		'sessionId' => '8e4b49',
+		'hypothesisId' => 'A,B,E',
+		'location' => 'index.php:shutdown',
+		'message' => 'request finished',
+		'data' => array(
+			'method' => isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '',
+			'uri' => $uri,
+			'host' => isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '',
+			'ajax' => !empty($_SERVER['HTTP_X_REQUESTED_WITH']),
+			'total_ms' => $ms,
+			'session_lock_ms' => $lock,
+			'status' => http_response_code(),
+		),
+		'timestamp' => (int) round(microtime(true) * 1000),
+	));
+	@file_put_contents('e:/Github/machenix/.cursor/debug-8e4b49.log', $line . "\n", FILE_APPEND);
+});
+// #endregion
 /**
  * CodeIgniter
  *
