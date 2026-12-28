@@ -21064,6 +21064,7 @@ class Inventory_model extends CI_Model
 			$keyword_filter .= " AND (so.company_id = '$company_id')";
 		}
 		$keyword_filter .= " AND (so.type != 'company')";
+		$keyword_filter .= " AND (so.type != 'conversion')";
 		$keyword_filter .= " AND (so.is_cancelled = 0 OR so.is_cancelled IS NULL)";
 
 		$total_count = $this->db->query("
@@ -21392,6 +21393,7 @@ class Inventory_model extends CI_Model
 			$keyword_filter .= " AND (so.company_id = '$company_id')";
 		}
 		$keyword_filter .= " AND (so.type != 'company')";
+		$keyword_filter .= " AND (so.type != 'conversion')";
 		$keyword_filter .= " AND (so.is_cancelled = 0 OR so.is_cancelled IS NULL)";
 
 		$total_count = $this->db->query("

@@ -177,9 +177,6 @@ class CI_Session_files_driver extends CI_Session_driver implements SessionHandle
 				return $this->_failure;
 			}
 
-			// #region agent log
-			$__dbg_lock_t0 = microtime(true);
-			// #endregion
 			if (flock($this->_file_handle, LOCK_EX) === FALSE)
 			{
 				log_message('error', "Session: Unable to obtain lock for file '".$this->_file_path.$session_id."'.");
@@ -187,9 +184,6 @@ class CI_Session_files_driver extends CI_Session_driver implements SessionHandle
 				$this->_file_handle = NULL;
 				return $this->_failure;
 			}
-			// #region agent log
-			$GLOBALS['__dbg_lock_ms'] = (int) round((microtime(true) - $__dbg_lock_t0) * 1000);
-			// #endregion
 
 			// Needed by write() to detect session_regenerate_id() calls
 			$this->_session_id = $session_id;
@@ -212,9 +206,7 @@ class CI_Session_files_driver extends CI_Session_driver implements SessionHandle
 			rewind($this->_file_handle);
 		}
 
-		// #region agent log
 		clearstatcache(TRUE, $this->_file_path.$session_id);
-		// #endregion
 		$session_data = '';
 		for ($read = 0, $length = filesize($this->_file_path.$session_id); $read < $length; $read += self::strlen($buffer))
 		{
@@ -222,13 +214,10 @@ class CI_Session_files_driver extends CI_Session_driver implements SessionHandle
 			{
 				break;
 			}
-			// #region agent log
 			if ($buffer === '')
 			{
-				@file_put_contents('e:/Github/machenix/.cursor/debug-8e4b49.log', json_encode(array('sessionId'=>'8e4b49','hypothesisId'=>'A','location'=>'Session_files_driver.php:read','message'=>'empty fread, stopping session read','data'=>array('length'=>$length,'read'=>$read,'uri'=>isset($_SERVER['REQUEST_URI'])?$_SERVER['REQUEST_URI']:''),'timestamp'=>(int) round(microtime(true)*1000)))."\n", FILE_APPEND);
 				break;
 			}
-			// #endregion
 
 			$session_data .= $buffer;
 		}
